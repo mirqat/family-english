@@ -89,6 +89,7 @@ teen:[
 {t:'Passive (Present)',ar:'is/are + التصريف الثالث عندما يكون المهم هو الفعل لا الفاعل.',ex:'English is spoken in many countries.',q:[['Arabic ___ spoken in Saudi Arabia.',['is','are','be'],0],['These cars are ___ in Japan.',['made','make','making'],0],['The room ___ cleaned every day.',['is','are','was be'],0]]}]
 };
 const LETTERS={A:['apple','تفاحة','🍎'],B:['ball','كرة','⚽'],C:['cat','قطة','🐱'],D:['dog','كلب','🐶'],E:['egg','بيضة','🥚'],F:['fish','سمكة','🐟'],G:['girl','بنت','👧'],H:['horse','حصان','🐴'],I:['ice','ثلج','🧊'],J:['juice','عصير','🧃'],K:['kite','طائرة ورقية','🪁'],L:['lion','أسد','🦁'],M:['moon','قمر','🌙'],N:['nose','أنف','👃'],O:['orange','برتقال','🍊'],P:['pen','قلم','🖊️'],Q:['queen','ملكة','👑'],R:['red','أحمر','🟥'],S:['sun','شمس','☀️'],T:['tree','شجرة','🌳'],U:['umbrella','مظلة','☂️'],V:['van','سيارة فان','🚐'],W:['water','ماء','💧'],X:['box','صندوق','📦'],Y:['yellow','أصفر','🟨'],Z:['zoo','حديقة حيوان','🦓']};
+const LN={A:'ay',B:'bee',C:'see',D:'dee',E:'ee',F:'ef',G:'jee',H:'aitch',I:'eye',J:'jay',K:'kay',L:'el',M:'em',N:'en',O:'oh',P:'pee',Q:'cue',R:'ar',S:'ess',T:'tee',U:'you',V:'vee',W:'double you',X:'ex',Y:'why',Z:'zee'};
 const TILE=['#DDF1EE','#FDEBD0','#E8E6FB','#F5E1E6'];
 const IV=[1,2,4,7,15,30,60];
 const KIDS=[['الوليد','teen',1],['فراس','kid',2],['سعود','small',3],['لمى','tiny',4]];
@@ -277,7 +278,7 @@ async function vNew(){
     <div class="flash">${I.e?`<div style="font-size:80px;line-height:1">${I.e}</div>`:''}<p class="big en">${esc(w.w)}</p><p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(I.m)}</p>${I.ex?`<p class="en mut" style="font-size:17px">${esc(I.ex)}</p>`:''}<button class="btn b3" id="sp">اسمع النطق</button></div>
     <div class="grid2"><button class="btn b3" id="kn">أعرفها</button><button class="btn b1" id="ok">تعلّمتها</button></div>`;
     $('#bk').onclick=()=>go('home');
-    $('#sp').onclick=()=>speakSeq([{t:w.w,l:'en'},I.ex?{t:I.ex,l:'en'}:null,{t:I.m,l:'ar'}]);
+    $('#sp').onclick=()=>speakSeq([{t:w.w,l:'en'},I.ex?{t:I.ex,l:'en'}:null]);
     $('#kn').onclick=async()=>{chk(await sb.from('word_progress').upsert({child_id:c.id,word:w.w,box:3,due:addDays(today(),7)},{onConflict:'child_id,word'}));toast('تمام، بنراجعها بعد أسبوع');go('new')};
     $('#ok').onclick=async()=>{chk(await sb.from('word_progress').upsert({child_id:c.id,word:w.w,box:0,due:addDays(today(),1)},{onConflict:'child_id,word'}));await addPts(2);go('new')};
     return;
@@ -348,10 +349,10 @@ function vTiny(){
   const c=S.child,L=S.log;
   app.innerHTML=`<div class="row"><h1>${esc(c.name)}</h1><span class="chip">${c.points||0} نجمة</span></div><p class="mut">اضغطي على الحرف واسمعي</p>
   <div id="wd" style="text-align:center;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"></div>
-  <div class="letters">${Object.keys(LETTERS).map((k,i)=>`<button data-l="${k}" style="background:${TILE[i%4]}" class="en">${k}</button>`).join('')}</div>
+  <div class="letters">${Object.keys(LETTERS).map((k,i)=>`<button data-l="${k}" style="background:${TILE[i%4]}" class="en">${k}${k.toLowerCase()}</button>`).join('')}</div>
   <button class="btn ${L.reading_pages>0?'b4':'b1'}" id="st">${L.reading_pages>0?'قرأنا قصة اليوم':'قرأنا قصة اليوم مع بابا أو ماما'}</button>
   <button class="back" id="bk">تبديل المستخدم</button>`;
-  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const l=b.dataset.l,[w,ar,e]=LETTERS[l];$('#wd').innerHTML=`<div style="font-size:80px;line-height:1">${e}</div><div class="en" style="font-size:34px;font-weight:700">${l} · ${w}</div><div style="font-size:22px;color:var(--teal);font-weight:700">${ar}</div>`;speakSeq([{t:l,l:'en'},{t:w,l:'en'},{t:ar,l:'ar'}],.55)});
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const l=b.dataset.l,[w,ar,e]=LETTERS[l];$('#wd').innerHTML=`<div style="font-size:80px;line-height:1">${e}</div><div class="en" style="font-size:34px;font-weight:700">${l} ${l.toLowerCase()} · ${w}</div><div style="font-size:22px;color:var(--teal);font-weight:700">${ar}</div>`;speakSeq([{t:LN[l],l:'en'},{t:w,l:'en'}],.55)});
   $('#st').onclick=async()=>{if(!(L.reading_pages>0)){await saveLog({reading_pages:1,book:'قصة مع الوالدين'});await addPts(5);toast('نجمة جديدة')}go('tiny')};
   $('#bk').onclick=()=>{S.child=null;go('kids')};
 }
