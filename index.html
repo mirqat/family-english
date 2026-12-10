@@ -352,7 +352,7 @@ function vTiny(){
   <div class="letters">${Object.keys(LETTERS).map((k,i)=>`<button data-l="${k}" style="background:${TILE[i%4]}" class="en">${k}${k.toLowerCase()}</button>`).join('')}</div>
   <button class="btn ${L.reading_pages>0?'b4':'b1'}" id="st">${L.reading_pages>0?'قرأنا قصة اليوم':'قرأنا قصة اليوم مع بابا أو ماما'}</button>
   <button class="back" id="bk">تبديل المستخدم</button>`;
-  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const l=b.dataset.l,[w,ar,e]=LETTERS[l];$('#wd').innerHTML=`<div style="font-size:80px;line-height:1">${e}</div><div class="en" style="font-size:34px;font-weight:700">${l} ${l.toLowerCase()} · ${w}</div><div style="font-size:22px;color:var(--teal);font-weight:700">${ar}</div>`;speakSeq([{t:LN[l],l:'en'},{t:w,l:'en'}],.55)});
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const l=b.dataset.l,[w,ar,e]=LETTERS[l];$('#wd').innerHTML=`<div style="font-size:80px;line-height:1">${e}</div><div class="en" style="font-size:34px;font-weight:700">${l} ${l.toLowerCase()} · ${w}</div><div style="font-size:22px;color:var(--teal);font-weight:700">${ar}</div>`;speakSeq([{t:l+' is for '+w,l:'en'}],.6)});
   $('#st').onclick=async()=>{if(!(L.reading_pages>0)){await saveLog({reading_pages:1,book:'قصة مع الوالدين'});await addPts(5);toast('نجمة جديدة')}go('tiny')};
   $('#bk').onclick=()=>{S.child=null;go('kids')};
 }
