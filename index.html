@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B7A70">
+<title>مرقاة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#FFF8EE;--ink:#1F2340;--mut:#5B5F7A;--teal:#0B7A70;--teal2:#DDF1EE;--or:#F29E2E;--or2:#FDEBD0;--line:#EADFCC;--bad:#A3304E}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#app{max-width:480px;margin:0 auto;min-height:100vh;padding:24px 20px 40px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:26px}h2{margin:0;font-size:20px}p{margin:0;line-height:1.7}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px}
+.btn{min-height:48px;border:none;border-radius:14px;padding:0 18px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.b1{background:var(--or);color:var(--ink)}.b2{background:var(--ink);color:#fff}.b3{background:#fff;color:var(--ink);border:2px solid var(--ink)}.b4{background:var(--teal);color:#fff}
+.btn:disabled{opacity:.5}
+.chip{background:var(--or2);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
+input{width:100%;min-height:48px;border:1px solid #D5D8E4;border-radius:12px;padding:0 14px;font:inherit;font-size:16px;background:#fff}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:6px}
+.en{direction:ltr;unicode-bidi:isolate}
+.back{background:none;border:none;font:inherit;font-size:15px;color:var(--mut);min-height:44px;padding:0;cursor:pointer;align-self:flex-start}
+.ladder{display:flex;flex-direction:column;gap:10px}
+.step{background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:64px;cursor:pointer;font:inherit;color:var(--ink);text-align:right;width:auto}
+.step.done{background:var(--teal2);border-color:var(--teal)}
+.step.now{border-color:var(--or)}
+.step b{font-size:15px;display:block}.step small{font-size:13px;color:var(--mut)}
+.top{background:var(--teal);color:#fff;border-radius:18px;padding:14px 18px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kid{min-height:110px;border-radius:20px;border:none;font:inherit;font-size:22px;font-weight:700;cursor:pointer;color:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pad button{min-height:64px;font-size:24px}
+.dots{display:flex;gap:12px;justify-content:center}
+.dots span{width:16px;height:16px;border-radius:8px;border:2px solid var(--ink)}
+.dots span.f{background:var(--ink)}
+.flash{background:#fff;border-radius:24px;min-height:280px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;border:2px solid var(--line)}
+.big{font-size:44px;font-weight:700}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.opt{min-height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font:inherit;font-size:17px;cursor:pointer}
+.opt.ok{background:var(--teal2);border-color:var(--teal)}.opt.no{background:#F5E1E6;border-color:var(--bad)}
+.letters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.letters button{min-height:72px;border-radius:16px;border:none;font:inherit;font-size:32px;font-weight:700;cursor:pointer}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:9;max-width:90vw}
+.tiles{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;direction:ltr}
+.tiles span{width:44px;height:52px;border-radius:10px;background:var(--or2);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main id="app"><p class="mut">جاري التحميل...</p></main>
+<script>
+const SB_URL='https://veekxijkldribxefvjak.supabase.co';
+const SB_KEY='sb_publishable_XgOePF5dPEqU3uoVzP22bw_GeFiDx1a';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+
+const W={
+small:"cat:قطة;dog:كلب;bird:طائر;fish:سمكة;cow:بقرة;horse:حصان;camel:جمل;lion:أسد;apple:تفاحة;banana:موز;orange:برتقال;milk:حليب;water:ماء;bread:خبز;egg:بيضة;rice:رز;red:أحمر;blue:أزرق;green:أخضر;yellow:أصفر;black:أسود;white:أبيض;one:واحد;two:اثنان;three:ثلاثة;four:أربعة;five:خمسة;six:ستة;seven:سبعة;eight:ثمانية;nine:تسعة;ten:عشرة;mother:أم;father:أب;brother:أخ;sister:أخت;baby:رضيع;boy:ولد;girl:بنت;man:رجل;woman:امرأة;home:بيت;door:باب;window:نافذة;bed:سرير;chair:كرسي;table:طاولة;book:كتاب;pen:قلم;bag:حقيبة;school:مدرسة;teacher:معلم;car:سيارة;bus:حافلة;ball:كرة;sun:شمس;moon:قمر;star:نجمة;tree:شجرة;flower:زهرة;eye:عين;ear:أذن;nose:أنف;mouth:فم;hand:يد;foot:قدم;head:رأس;big:كبير;small:صغير;happy:سعيد;sad:حزين;hot:حار;cold:بارد;run:يركض;eat:يأكل;drink:يشرب;sleep:ينام;play:يلعب;read:يقرأ;write:يكتب",
+kid:"always:دائمًا;usually:عادةً;sometimes:أحيانًا;never:أبدًا;often:غالبًا;remember:يتذكر;forget:ينسى;understand:يفهم;learn:يتعلم;teach:يعلّم;answer:إجابة;question:سؤال;easy:سهل;difficult:صعب;early:مبكر;late:متأخر;before:قبل;after:بعد;because:لأن;but:لكن;morning:صباح;evening:مساء;night:ليل;today:اليوم;tomorrow:غدًا;yesterday:أمس;week:أسبوع;month:شهر;year:سنة;breakfast:فطور;lunch:غداء;dinner:عشاء;kitchen:مطبخ;bedroom:غرفة نوم;garden:حديقة;street:شارع;city:مدينة;country:بلد;hospital:مستشفى;doctor:طبيب;nurse:ممرض;friend:صديق;neighbor:جار;people:ناس;child:طفل;family:عائلة;clean:نظيف;dirty:متسخ;fast:سريع;slow:بطيء;strong:قوي;weak:ضعيف;rich:غني;poor:فقير;new:جديد;old:قديم;young:صغير السن;tall:طويل;short:قصير;heavy:ثقيل;light:خفيف;full:ممتلئ;empty:فارغ;open:يفتح;close:يغلق;buy:يشتري;sell:يبيع;give:يعطي;take:يأخذ;bring:يُحضر;send:يرسل;wait:ينتظر;help:يساعد;start:يبدأ;finish:يُنهي;try:يحاول;win:يفوز;lose:يخسر;think:يفكر;know:يعرف;want:يريد;need:يحتاج;like:يحب;hate:يكره;find:يجد;walk:يمشي;climb:يتسلق;travel:يسافر;visit:يزور;cook:يطبخ;wash:يغسل;listen:يستمع;speak:يتحدث;ask:يسأل;tell:يخبر;show:يُري;weather:الطقس;rain:مطر;wind:رياح;cloud:سحابة;summer:صيف;winter:شتاء",
+teen:"achieve:يحقق;improve:يحسّن;increase:يزيد;decrease:ينقص;suggest:يقترح;decide:يقرر;describe:يصف;explain:يشرح;compare:يقارن;prefer:يفضّل;avoid:يتجنب;depend:يعتمد;develop:يطوّر;discover:يكتشف;encourage:يشجع;expect:يتوقع;include:يشمل;manage:يدير;mention:يذكر;notice:يلاحظ;organize:ينظّم;prepare:يجهّز;protect:يحمي;provide:يوفّر;reduce:يقلل;require:يتطلب;solve:يحل;support:يدعم;experience:خبرة;opportunity:فرصة;responsibility:مسؤولية;knowledge:معرفة;research:بحث;skill:مهارة;goal:هدف;challenge:تحدٍّ;decision:قرار;environment:بيئة;government:حكومة;health:صحة;medicine:دواء;science:علم;technology:تقنية;future:مستقبل;history:تاريخ;culture:ثقافة;society:مجتمع;advantage:ميزة;disadvantage:عيب;effect:تأثير;reason:سبب;result:نتيجة;solution:حل;problem:مشكلة;method:طريقة;quality:جودة;quantity:كمية;average:متوسط;available:متاح;necessary:ضروري;possible:ممكن;impossible:مستحيل;important:مهم;useful:مفيد;various:متنوع;similar:مشابه;different:مختلف;familiar:مألوف;confident:واثق;curious:فضولي;patient:صبور;polite:مؤدب;honest:صادق;generous:كريم;ambitious:طموح;creative:مبدع;efficient:كفؤ;accurate:دقيق;although:مع أن;however:ومع ذلك;therefore:لذلك;moreover:علاوة على ذلك;instead:بدلًا من ذلك;especially:خصوصًا;eventually:في النهاية;recently:مؤخرًا;actually:في الحقيقة;probably:على الأرجح;certainly:بالتأكيد;immediately:فورًا;gradually:تدريجيًا;surgeon:جرّاح;engineer:مهندس;career:مسيرة مهنية;interview:مقابلة;salary:راتب;university:جامعة;graduate:يتخرج;scholarship:منحة دراسية"
+};
+for(const k in W)W[k]=W[k].split(';').map(p=>{const [w,m]=p.split(':');return {w,m}});
+const MEAN={};for(const k in W)for(const x of W[k])MEAN[x.w]=x.m;
+
+const G={
+small:[
+{t:'This is / These are',ar:'This للمفرد، و These للجمع.',ex:'This is a cat. These are cats.',q:[['This ___ a book.',['is','are'],0],['These ___ pens.',['is','are'],1],['This ___ my bag.',['is','are'],0]]},
+{t:'a / an',ar:'an قبل الكلمة التي تبدأ بحرف علة (a e i o u)، و a قبل غيرها.',ex:'an apple, a cat',q:[['___ apple',['a','an'],1],['___ dog',['a','an'],0],['___ egg',['a','an'],1]]},
+{t:'am / is / are',ar:'I مع am، و He/She/It مع is، و We/You/They مع are.',ex:'I am happy. She is tall.',q:[['I ___ happy.',['am','is','are'],0],['She ___ tall.',['am','is','are'],1],['They ___ friends.',['am','is','are'],2]]},
+{t:'Plural -s',ar:'نضيف s للجمع.',ex:'one cat, two cats',q:[['one cat, two ___',['cat','cats'],1],['one book, three ___',['books','book'],0],['a pen, five ___',['pens','pen'],0]]}],
+kid:[
+{t:'Present Simple',ar:'للعادات اليومية. مع He/She/It نضيف s للفعل.',ex:'I play football every day. He plays football.',q:[['He ___ to school by bus.',['go','goes','going'],1],['I usually ___ milk.',['drink','drinks','drinking'],0],['She ___ English every day.',['study','studies','studying'],1]]},
+{t:'Present Continuous',ar:'لما يحدث الآن: am/is/are + فعل ينتهي بـ ing.',ex:'I am reading now.',q:[['Look! The baby ___ sleeping.',['is','are','am'],0],['They are ___ football now.',['play','playing','plays'],1],['I am ___ a book.',['reading','read','reads'],0]]},
+{t:'Past Simple',ar:'للماضي. الأفعال المنتظمة نضيف لها ed.',ex:'I visited my grandfather yesterday.',q:[['Yesterday I ___ my friend.',['visit','visited','visiting'],1],['We ___ TV last night.',['watched','watch','watches'],0],['She ___ the door.',['opened','open','opens'],0]]},
+{t:'can / can\'t',ar:'can للقدرة، و can\'t لعدم القدرة. الفعل بعدها بدون تغيير.',ex:'I can swim. He can\'t fly.',q:[['Birds ___ fly.',['can','can\'t'],0],['Fish ___ walk.',['can','can\'t'],1],['I can ___ English.',['speak','speaks','speaking'],0]]},
+{t:'There is / There are',ar:'There is للمفرد، و There are للجمع.',ex:'There is a book. There are two pens.',q:[['There ___ a cat in the garden.',['is','are'],0],['There ___ three chairs.',['is','are'],1],['There ___ some water.',['is','are'],0]]}],
+teen:[
+{t:'Present Perfect',ar:'have/has + التصريف الثالث، لشيء حدث ونتيجته ما زالت قائمة.',ex:'I have finished my homework.',q:[['She ___ visited London twice.',['has','have','had'],0],['We have ___ the film.',['saw','seen','see'],1],['Have you ever ___ a camel?',['ridden','rode','ride'],0]]},
+{t:'Past Continuous',ar:'was/were + ing لحدث كان مستمرًا في الماضي.',ex:'I was studying when he called.',q:[['I ___ reading when the phone rang.',['was','were','am'],0],['They were ___ football at 5.',['play','playing','played'],1],['What ___ you doing last night?',['were','was','are'],0]]},
+{t:'Comparatives & Superlatives',ar:'er/more للمقارنة بين اثنين، و the est/the most للأفضل بين الكل.',ex:'Riyadh is bigger than Al Rass. It is the biggest city.',q:[['A car is ___ than a bike.',['faster','fastest','more fast'],0],['This is the ___ book I have read.',['best','better','good'],0],['Math is ___ difficult than art.',['more','most','much'],0]]},
+{t:'First Conditional',ar:'If + مضارع، ثم will + فعل، لشرط ممكن في المستقبل.',ex:'If it rains, I will stay home.',q:[['If you study, you ___ pass.',['will','would','did'],0],['If it ___ tomorrow, we will stay home.',['rains','will rain','rained'],0],['I will call you if I ___ time.',['have','will have','had'],0]]},
+{t:'should / must',ar:'should للنصيحة، و must للإلزام.',ex:'You should sleep early. You must wear a seatbelt.',q:[['You look tired. You ___ rest.',['should','must not','can\'t'],0],['Students ___ wear the uniform.',['must','should not','may'],0],['You ___ smoke here. It is forbidden.',['mustn\'t','should','must'],0]]},
+{t:'Passive (Present)',ar:'is/are + التصريف الثالث عندما يكون المهم هو الفعل لا الفاعل.',ex:'English is spoken in many countries.',q:[['Arabic ___ spoken in Saudi Arabia.',['is','are','be'],0],['These cars are ___ in Japan.',['made','make','making'],0],['The room ___ cleaned every day.',['is','are','was be'],0]]}]
+};
+const LETTERS={A:'apple',B:'ball',C:'cat',D:'dog',E:'egg',F:'fish',G:'girl',H:'horse',I:'ice',J:'juice',K:'kite',L:'lion',M:'moon',N:'nose',O:'orange',P:'pen',Q:'queen',R:'red',S:'sun',T:'tree',U:'umbrella',V:'van',W:'water',X:'box',Y:'yellow',Z:'zoo'};
+const TILE=['#DDF1EE','#FDEBD0','#E8E6FB','#F5E1E6'];
+const IV=[1,2,4,7,15,30,60];
+const KIDS=[['الوليد','teen',1],['فراس','kid',2],['سعود','small',3],['لمى','tiny',4]];
+const S={children:[],child:null,log:null,v:'load'};
+
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>new Date().toLocaleDateString('en-CA');
+const addDays=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('en-CA')};
+async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function chk(r){if(r.error){toast('صار خطأ: '+r.error.message);throw r.error}return r.data}
+const lvl=c=>c.kind==='tiny'?'small':c.kind;
+const week=()=>Math.max(0,Math.floor((Date.now()-Date.UTC(2026,11,13))/(7*864e5)));
+const rule=c=>{const L=G[lvl(c)];return L[week()%L.length]};
+
+async function start(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return go('auth');
+  await loadKids();go('kids');
+}
+sb.auth.onAuthStateChange((e)=>{if(e==='SIGNED_OUT')go('auth')});
+
+async function loadKids(){
+  let k=chk(await sb.from('children').select('*').order('sort'));
+  if(!k.length){chk(await sb.from('children').insert(KIDS.map(([name,kind,sort])=>({name,kind,sort}))));k=chk(await sb.from('children').select('*').order('sort'))}
+  S.children=k;
+}
+async function loadLog(){
+  const c=S.child;
+  const d=chk(await sb.from('daily_log').select('*').eq('child_id',c.id).eq('day',today()).maybeSingle());
+  S.log=d||{child_id:c.id,day:today()};
+}
+async function saveLog(p){
+  Object.assign(S.log,p);
+  const row={...S.log};delete row.id;
+  S.log=chk(await sb.from('daily_log').upsert(row,{onConflict:'child_id,day'}).select().single());
+}
+async function addPts(n){const c=S.child;c.points=(c.points||0)+n;chk(await sb.from('children').update({points:c.points}).eq('id',c.id))}
+async function dueWords(){return chk(await sb.from('word_progress').select('*').eq('child_id',S.child.id).lte('due',today()).order('due').limit(20))}
+async function streak(){
+  const L=chk(await sb.from('daily_log').select('*').eq('child_id',S.child.id).order('day',{ascending:false}).limit(60));
+  const done=new Set(L.filter(x=>x.words_done||x.grammar||x.homework||x.puzzle||x.reading_pages>0||x.new_word).map(x=>x.day));
+  let d=today(),n=0;if(!done.has(d))d=addDays(d,-1);
+  while(done.has(d)){n++;d=addDays(d,-1)}return n;
+}
+
+function go(v,arg){S.v=v;S.arg=arg;render().catch(e=>console.error(e))}
+async function render(){
+  const v=S.v;
+  if(v==='auth')return vAuth();
+  if(v==='kids')return vKids();
+  if(v==='pin')return vPin();
+  if(v==='home')return vHome();
+  if(v==='review')return vReview();
+  if(v==='new')return vNew();
+  if(v==='grammar')return vGrammar();
+  if(v==='reading')return vReading();
+  if(v==='puzzle')return vPuzzle();
+  if(v==='tiny')return vTiny();
+  if(v==='parent')return vParent();
+}
+
+function vAuth(){
+  app.innerHTML=`<h1>مرقاة</h1><p class="mut">دخول ولي الأمر. يكفي مرة واحدة على هذا الجهاز.</p>
+  <div><label for="em">الإيميل</label><input id="em" type="email" autocomplete="username" dir="ltr"></div>
+  <div><label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" dir="ltr"></div>
+  <button class="btn b2" id="in">دخول</button><button class="btn b3" id="up">إنشاء حساب أول مرة</button><p class="mut" id="msg"></p>`;
+  const cred=()=>({email:$('#em').value.trim(),password:$('#pw').value});
+  $('#in').onclick=async()=>{const r=await sb.auth.signInWithPassword(cred());if(r.error)return $('#msg').textContent='ما نجح الدخول: '+r.error.message;await loadKids();go('kids')};
+  $('#up').onclick=async()=>{const r=await sb.auth.signUp({...cred(),options:{emailRedirectTo:location.href.split('#')[0]}});if(r.error)return $('#msg').textContent=r.error.message;$('#msg').textContent=r.data.session?'تم إنشاء الحساب.':'أرسلنا رابط تأكيد على الإيميل. افتحه ثم ارجع وسجّل الدخول.';if(r.data.session){await loadKids();go('kids')}};
+}
+const $=s=>app.querySelector(s);
+
+function vKids(){
+  app.innerHTML=`<h1>مين يتعلم الحين؟</h1><div class="grid2">${S.children.map((c,i)=>`<button class="kid" data-i="${i}" style="background:${TILE[i%4]}">${esc(c.name)}<div style="font-size:14px;font-weight:500">${c.points||0} نقطة</div></button>`).join('')}</div>
+  <button class="btn b2" id="par">لوحة الأب</button><button class="back" id="out">تسجيل خروج من الجهاز</button>`;
+  app.querySelectorAll('.kid').forEach(b=>b.onclick=()=>{S.child=S.children[+b.dataset.i];if(S.child.kind==='tiny')return openKid();go('pin',{who:'child',mode:S.child.pin_hash?'enter':'set'})});
+  $('#par').onclick=async()=>{const s=chk(await sb.from('settings').select('*').maybeSingle());S.settings=s;go('pin',{who:'parent',mode:s&&s.parent_pin_hash?'enter':'set'})};
+  $('#out').onclick=()=>sb.auth.signOut();
+}
+async function openKid(){await loadLog();go(S.child.kind==='tiny'?'tiny':'home')}
+
+function vPin(){
+  const a=S.arg;let code='',first=null;
+  const title=a.who==='parent'?(a.mode==='set'?'اختر رمز لوحة الأب':'رمز لوحة الأب'):(a.mode==='set'?`${esc(S.child.name)}، اختر رمزك السري`:`رمز ${esc(S.child.name)}`);
+  const draw=(msg)=>{app.innerHTML=`<button class="back" id="bk">رجوع</button><h1 style="text-align:center">${title}</h1><p class="mut" style="text-align:center">${msg||'4 أرقام'}</p>
+  <div class="dots">${[0,1,2,3].map(i=>`<span class="${i<code.length?'f':''}"></span>`).join('')}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button class="btn b3" data-k="${k}" aria-label="${k==='⌫'?'مسح':k}">${k}</button>`).join('')}</div>`;
+  $('#bk').onclick=()=>go('kids');
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));};
+  const salt=()=>a.who==='parent'?'parent':S.child.id;
+  async function press(k){
+    if(k==='⌫'){code=code.slice(0,-1);return draw()}
+    code+=k;if(code.length<4)return draw();
+    const h=await hash(salt()+code);
+    if(a.mode==='enter'){
+      const ok=a.who==='parent'?h===S.settings.parent_pin_hash:h===S.child.pin_hash;
+      code='';if(!ok)return draw('الرمز غلط، جرّب مرة ثانية');
+      return a.who==='parent'?go('parent'):openKid();
+    }
+    if(!first){first=code;code='';return draw('اكتبه مرة ثانية للتأكيد')}
+    if(first!==code){first=null;code='';return draw('الرمزان مختلفان، ابدأ من جديد')}
+    if(a.who==='parent'){const uid=(await sb.auth.getUser()).data.user.id;chk(await sb.from('settings').upsert({owner:uid,parent_pin_hash:h}).select());S.settings={parent_pin_hash:h};go('parent')}
+    else{chk(await sb.from('children').update({pin_hash:h}).eq('id',S.child.id));S.child.pin_hash=h;openKid()}
+  }
+  draw();
+}
+
+async function vHome(){
+  const c=S.child,L=S.log;
+  const [due,st]=await Promise.all([dueWords(),streak()]);
+  const r=rule(c);
+  const sent=L.sentence_status==='ok'?'أبوك اعتمد جملتك':L.sentence_status==='fix'?'أبوك يطلب تعديل الجملة':L.sentence_status==='pending'?'جملتك تنتظر رأي أبوك':'';
+  const steps=[
+   ['puzzle','لغز اليوم',L.puzzle?'تم':'رتّب حروف الكلمة',L.puzzle],
+   ['reading','القراءة',L.reading_pages>0?`تم، ${L.reading_pages} صفحات`:'سجّل صفحات اليوم',L.reading_pages>0],
+   ['homework','الواجبات المدرسية',L.homework?'تم':'اضغط إذا خلصتها',L.homework],
+   ['grammar','قاعدة الأسبوع',L.grammar?'تم':r.t,L.grammar],
+   ['new',L.new_word?`كلمة جديدة: ${L.new_word}`:'كلمة جديدة',L.new_word?sent||'تم':'تعلّم كلمة واكتب بها جملة',!!L.new_word],
+   ['review','مراجعة الكلمات',L.words_done||!due.length?'تم':`${due.length} كلمات تنتظرك`,L.words_done||!due.length]
+  ];
+  const doneN=steps.filter(s=>s[3]).length;
+  const firstOpen=[...steps].reverse().find(s=>!s[3]);
+  app.innerHTML=`<div class="row"><div><span class="mut">مرحبًا</span><h1>${esc(c.name)}</h1></div><span class="chip">${st} أيام متتالية</span></div>
+  <div class="top row"><span>درجات اليوم</span><b style="font-size:20px">${doneN} من 6</b></div>
+  <div class="row"><span class="mut">اصعد درجة درجة، من تحت لفوق</span><span class="mut">${c.points||0} نقطة</span></div>
+  <div class="ladder">${steps.map((s,i)=>`<button class="step ${s[3]?'done':(firstOpen&&s[0]===firstOpen[0]?'now':'')}" data-s="${s[0]}" style="margin-inline-start:${(5-i)*18}px"><span><b>${esc(s[1])}</b><small>${esc(s[2])}</small></span>${s[3]?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>
+  <button class="back" id="bk">تبديل المستخدم</button>`;
+  $('#bk').onclick=()=>{S.child=null;go('kids')};
+  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.s;
+    if(k==='homework'){if(!S.log.homework){await saveLog({homework:true});await addPts(5);toast('أحسنت، +5 نقاط')}return go('home')}
+    go(k);
+  });
+}
+
+async function vReview(){
+  let due=await dueWords(),i=0,flip=false;
+  const c=S.child;
+  const draw=()=>{
+    if(i>=due.length){
+      app.innerHTML=`<h1>خلصت المراجعة</h1><p>راجعت ${due.length} كلمات اليوم.</p><button class="btn b1" id="d">ارجع للسُّلّم</button>`;
+      $('#d').onclick=async()=>{if(!S.log.words_done){await saveLog({words_done:true});await addPts(10)}go('home')};return;
+    }
+    const w=due[i];
+    app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>مراجعة</h2><span class="chip">${i+1} من ${due.length}</span></div>
+    <div class="flash"><span class="mut">ماذا تعني؟</span><p class="big en">${esc(w.word)}</p><button class="btn b3" id="sp">اسمع النطق</button>
+    ${flip?`<p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(MEAN[w.word]||'')}</p>`:`<button class="btn b2" id="fl">اقلب البطاقة</button>`}</div>
+    ${flip?`<div class="grid3"><button class="btn b3" data-r="0" style="color:var(--bad)">نسيتها</button><button class="btn b3" data-r="1">صعبة</button><button class="btn b4" data-r="2">عرفتها</button></div>`:''}`;
+    $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(w.word);
+    if(!flip)$('#fl').onclick=()=>{flip=true;draw()};
+    app.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{
+      const r=+b.dataset.r;let box=w.box;
+      if(r===0)box=0;else if(r===2)box=Math.min(box+1,IV.length-1);
+      const nd=addDays(today(),r===1?1:IV[box]);
+      chk(await sb.from('word_progress').update({box,due:nd,seen:w.seen+1,correct:w.correct+(r>0?1:0)}).eq('id',w.id));
+      i++;flip=false;draw();
+    });
+  };
+  if(!due.length){app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>ما عندك كلمات للمراجعة اليوم</h1><p class="mut">تعلّم كلمة جديدة، وبتظهر لك هنا بكرة.</p>`;$('#bk').onclick=()=>go('home');return}
+  draw();
+}
+
+async function vNew(){
+  const c=S.child,L=S.log;
+  let w;
+  if(L.new_word){w={w:L.new_word,m:MEAN[L.new_word]||''}}
+  else{const have=new Set(chk(await sb.from('word_progress').select('word').eq('child_id',c.id)).map(x=>x.word));w=W[lvl(c)].find(x=>!have.has(x.w));}
+  if(!w){app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>خلصت كل كلمات مستواك</h1><p class="mut">بلّغ أبوك يضيف قائمة جديدة.</p>`;$('#bk').onclick=()=>go('home');return}
+  const st=L.sentence_status;
+  app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>كلمة اليوم</h2>
+  <div class="flash"><p class="big en">${esc(w.w)}</p><p style="font-size:22px;font-weight:700;color:var(--teal)">${esc(w.m)}</p><button class="btn b3" id="sp">اسمع النطق</button></div>
+  ${st==='ok'?'<p class="card">أبوك اعتمد جملتك. ممتاز.</p>':`<div><label for="se">اكتب جملة إنجليزية فيها الكلمة</label><input id="se" class="en" dir="ltr" value="${esc(L.sentence||'')}"></div>
+  ${st==='fix'?'<p class="card" style="border-color:var(--or)">أبوك يطلب تعديل الجملة. عدّلها وأرسلها مرة ثانية.</p>':''}
+  <button class="btn b1" id="sv">أرسل الجملة لأبوك</button>`}`;
+  $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(w.w);
+  const sv=$('#sv');if(sv)sv.onclick=async()=>{
+    const s=$('#se').value.trim();
+    if(!s.toLowerCase().includes(w.w.toLowerCase().slice(0,Math.max(3,w.w.length-2))))return toast('لازم الجملة تحتوي الكلمة '+w.w);
+    if(s.split(/\s+/).length<3)return toast('اكتب جملة من 3 كلمات أو أكثر');
+    const firstTime=!L.new_word;
+    await saveLog({new_word:w.w,sentence:s,sentence_status:'pending'});
+    if(firstTime){chk(await sb.from('word_progress').upsert({child_id:c.id,word:w.w,box:0,due:addDays(today(),1)},{onConflict:'child_id,word'}));await addPts(5)}
+    toast('أُرسلت لأبوك');go('home');
+  };
+}
+
+function vGrammar(){
+  const r=rule(S.child);const ans=[];
+  const draw=()=>{
+    const all=ans.length===r.q.length&&ans.every(x=>x!==undefined);
+    app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>قاعدة الأسبوع</h2>
+    <div class="card"><p class="en" style="font-size:22px;font-weight:700;text-align:right">${esc(r.t)}</p><p>${esc(r.ar)}</p><p class="en mut" style="text-align:right">${esc(r.ex)}</p><button class="btn b3" id="sp" style="margin-top:8px">اسمع المثال</button></div>
+    ${r.q.map((q,qi)=>`<div class="card"><p class="en" style="font-size:18px;text-align:left">${esc(q[0])}</p><div class="grid3" style="margin-top:8px">${q[1].map((o,oi)=>`<button class="opt en ${ans[qi]!==undefined&&oi===q[2]?'ok':''} ${ans[qi]===oi&&oi!==q[2]?'no':''}" data-q="${qi}" data-o="${oi}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
+    ${all?`<button class="btn b1" id="dn">خلصت القاعدة</button>`:''}`;
+    $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(r.ex);
+    app.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const qi=+b.dataset.q;if(ans[qi]!==undefined)return;ans[qi]=+b.dataset.o;draw()});
+    const dn=$('#dn');if(dn)dn.onclick=async()=>{const sc=r.q.filter((q,qi)=>ans[qi]===q[2]).length;if(!S.log.grammar){await saveLog({grammar:true});await addPts(5+sc*2)}toast(`نتيجتك ${sc} من ${r.q.length}`);go('home')};
+  };
+  draw();
+}
+
+async function vReading(){
+  const L=S.log;
+  const last=chk(await sb.from('daily_log').select('book').eq('child_id',S.child.id).not('book','is',null).order('day',{ascending:false}).limit(1));
+  app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>القراءة</h2>
+  <div><label for="bo">اسم الكتاب</label><input id="bo" value="${esc(L.book||(last[0]&&last[0].book)||'')}"></div>
+  <div><label for="pg">كم صفحة قرأت اليوم؟</label><input id="pg" type="number" inputmode="numeric" min="1" max="200" value="${L.reading_pages||''}"></div>
+  <button class="btn b1" id="sv">حفظ</button>`;
+  $('#bk').onclick=()=>go('home');
+  $('#sv').onclick=async()=>{const p=parseInt($('#pg').value,10);if(!p||p<1)return toast('اكتب عدد الصفحات');const first=!(L.reading_pages>0);await saveLog({reading_pages:p,book:$('#bo').value.trim()||null});if(first)await addPts(Math.min(p,20));toast('تم الحفظ');go('home')};
+}
+
+async function vPuzzle(){
+  const c=S.child;
+  const have=chk(await sb.from('word_progress').select('word').eq('child_id',c.id)).map(x=>x.word);
+  const pool=(have.length?have:W[lvl(c)].slice(0,20).map(x=>x.w)).filter(x=>x.length>=3);
+  const seed=today().split('-').join('')*1+c.sort;
+  const word=pool[seed%pool.length];
+  let letters=word.split('');for(let i=letters.length-1;i>0;i--){const j=(seed*(i+7))%(i+1);[letters[i],letters[j]]=[letters[j],letters[i]]}
+  if(letters.join('')===word)letters.reverse();
+  app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>لغز اليوم</h2><p>رتّب الحروف وكوّن كلمة. تلميح: معناها <b>${esc(MEAN[word]||'')}</b></p>
+  <div class="tiles">${letters.map(l=>`<span>${esc(l)}</span>`).join('')}</div>
+  <div><label for="an">الكلمة</label><input id="an" dir="ltr" autocapitalize="off" autocomplete="off"></div>
+  <button class="btn b1" id="ck">تحقق</button>`;
+  $('#bk').onclick=()=>go('home');
+  $('#ck').onclick=async()=>{if($('#an').value.trim().toLowerCase()!==word)return toast('قريب، جرّب مرة ثانية');speak(word);if(!S.log.puzzle){await saveLog({puzzle:true});await addPts(5)}toast('صح، أحسنت');go('home')};
+}
+
+function vTiny(){
+  const c=S.child,L=S.log;
+  app.innerHTML=`<div class="row"><h1>${esc(c.name)}</h1><span class="chip">${c.points||0} نجمة</span></div><p class="mut">اضغطي على الحرف واسمعي</p>
+  <p class="big en" id="wd" style="text-align:center;min-height:60px"></p>
+  <div class="letters">${Object.keys(LETTERS).map((k,i)=>`<button data-l="${k}" style="background:${TILE[i%4]}" class="en">${k}</button>`).join('')}</div>
+  <button class="btn ${L.reading_pages>0?'b4':'b1'}" id="st">${L.reading_pages>0?'قرأنا قصة اليوم':'قرأنا قصة اليوم مع بابا أو ماما'}</button>
+  <button class="back" id="bk">تبديل المستخدم</button>`;
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const l=b.dataset.l;$('#wd').textContent=l+'  '+LETTERS[l];speak(l+'. '+LETTERS[l])});
+  $('#st').onclick=async()=>{if(!(L.reading_pages>0)){await saveLog({reading_pages:1,book:'قصة مع الوالدين'});await addPts(5);toast('نجمة جديدة')}go('tiny')};
+  $('#bk').onclick=()=>{S.child=null;go('kids')};
+}
+
+async function vParent(){
+  app.innerHTML='<p class="mut">جاري تحميل اللوحة...</p>';
+  await loadKids();
+  const ids=S.children.map(c=>c.id);
+  const wp=chk(await sb.from('word_progress').select('child_id,box,seen,correct').in('child_id',ids));
+  const since=addDays(today(),-6);
+  const logs=chk(await sb.from('daily_log').select('*').in('child_id',ids).gte('day',since));
+  const pend=chk(await sb.from('daily_log').select('*').in('child_id',ids).eq('sentence_status','pending').order('day',{ascending:false}));
+  const nm=id=>(S.children.find(c=>c.id===id)||{}).name;
+  const rows=S.children.map(c=>{
+    const w=wp.filter(x=>x.child_id===c.id),seen=w.reduce((a,x)=>a+x.seen,0),cor=w.reduce((a,x)=>a+x.correct,0);
+    const days=logs.filter(x=>x.child_id===c.id&&([x.words_done,x.grammar,x.homework,x.puzzle,x.reading_pages>0,!!x.new_word].filter(Boolean).length>=3||(c.kind==='tiny'&&x.reading_pages>0))).length;
+    return `<tr><td><b>${esc(c.name)}</b></td><td>${c.kind==='tiny'?'-':w.filter(x=>x.box>=3).length}</td><td>${c.kind==='tiny'||!seen?'-':Math.round(cor/seen*100)+'%'}</td><td>${days} من 7</td><td>${c.points||0}</td></tr>`}).join('');
+  const lama=S.children.find(c=>c.kind==='tiny');
+  app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>لوحة الأب</h1>
+  <div class="card"><table><tr><td class="mut">الابن</td><td class="mut">كلمات ثابتة</td><td class="mut">التذكر</td><td class="mut">التزام 7 أيام</td><td class="mut">نقاط</td></tr>${rows}</table>
+  <p class="mut" style="margin-top:8px">الكلمة الثابتة: نجح فيها 3 مراجعات متتالية. اليوم الملتزم: 3 مهام أو أكثر.</p></div>
+  <h2>جمل تنتظر مراجعتك (${pend.length})</h2>
+  ${pend.length?pend.map(p=>`<div class="card"><div class="row"><b>${esc(nm(p.child_id))}</b><span class="mut">${esc(p.day)}</span></div><p class="mut">الكلمة: <span class="en">${esc(p.new_word)}</span></p><p class="en" style="font-size:18px;text-align:left">${esc(p.sentence)}</p>
+  <div class="grid2" style="margin-top:8px"><button class="btn b4" data-ok="${p.id}" data-c="${p.child_id}">صحيحة</button><button class="btn b3" data-fix="${p.id}">تحتاج تعديل</button></div></div>`).join(''):'<p class="mut">لا توجد جمل جديدة.</p>'}
+  ${lama?`<h2>قائمة ${esc(lama.name)} الشهرية</h2><div class="card grid2"><div><label for="lk">حروف تعرفها</label><input id="lk" type="number" min="0" max="26" value="${lama.letters_known||0}"></div><div><label for="wk">كلمات تعرفها</label><input id="wk" type="number" min="0" value="${lama.words_known||0}"></div><button class="btn b2" id="ls" style="grid-column:1/-1">حفظ</button></div>`:''}
+  <h2>إعادة تعيين رمز ابن</h2><div class="grid2">${S.children.filter(c=>c.kind!=='tiny').map(c=>`<button class="btn b3" data-pin="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
+  $('#bk').onclick=()=>go('kids');
+  app.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{chk(await sb.from('daily_log').update({sentence_status:'ok'}).eq('id',b.dataset.ok));const c=S.children.find(x=>x.id===b.dataset.c);chk(await sb.from('children').update({points:(c.points||0)+5}).eq('id',c.id));toast('اعتُمدت، +5 نقاط له');go('parent')});
+  app.querySelectorAll('[data-fix]').forEach(b=>b.onclick=async()=>{chk(await sb.from('daily_log').update({sentence_status:'fix'}).eq('id',b.dataset.fix));toast('بيشوف طلب التعديل');go('parent')});
+  app.querySelectorAll('[data-pin]').forEach(b=>b.onclick=async()=>{if(!confirm('تمسح رمز هذا الابن؟ بيختار رمزًا جديدًا أول ما يدخل.'))return;chk(await sb.from('children').update({pin_hash:null}).eq('id',b.dataset.pin));toast('تم مسح الرمز')});
+  const ls=$('#ls');if(ls)ls.onclick=async()=>{chk(await sb.from('children').update({letters_known:+$('#lk').value||0,words_known:+$('#wk').value||0}).eq('id',lama.id));toast('تم الحفظ')};
+}
+
+start().catch(e=>{console.error(e);app.innerHTML='<p>تعذر التحميل. تأكد من الإنترنت وحدّث الصفحة.</p>'});
+</script>
+</body>
+</html>
