@@ -97,7 +97,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const today=()=>new Date().toLocaleDateString('en-CA');
 const addDays=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('en-CA')};
 async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function speak(t){try{if(!('speechSynthesis' in window))return toast('الجهاز ما يدعم النطق');const s=speechSynthesis;if(s.speaking||s.pending)s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;const vs=s.getVoices();const v=vs.find(x=>/^en[-_]US/i.test(x.lang))||vs.find(x=>/^en/i.test(x.lang));if(v)u.voice=v;s.resume();s.speak(u)}catch(e){toast('تعذر تشغيل الصوت')}}
+if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function chk(r){if(r.error){toast('صار خطأ: '+r.error.message);throw r.error}return r.data}
 const lvl=c=>c.kind==='tiny'?'small':c.kind;
@@ -176,7 +177,7 @@ function vPin(){
   const title=a.who==='parent'?(a.mode==='set'?'اختر رمز لوحة الأب':'رمز لوحة الأب'):(a.mode==='set'?`${esc(S.child.name)}، اختر رمزك السري`:`رمز ${esc(S.child.name)}`);
   const draw=(msg)=>{app.innerHTML=`<button class="back" id="bk">رجوع</button><h1 style="text-align:center">${title}</h1><p class="mut" style="text-align:center">${msg||'4 أرقام'}</p>
   <div class="dots">${[0,1,2,3].map(i=>`<span class="${i<code.length?'f':''}"></span>`).join('')}</div>
-  <div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button class="btn b3" data-k="${k}" aria-label="${k==='⌫'?'مسح':k}">${k}</button>`).join('')}</div>`;
+  <div class="pad" dir="ltr">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button class="btn b3" data-k="${k}" aria-label="${k==='⌫'?'مسح':k}">${k}</button>`).join('')}</div>`;
   $('#bk').onclick=()=>go('kids');
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));};
   const salt=()=>a.who==='parent'?'parent':S.child.id;
