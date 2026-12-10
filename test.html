@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار نطق الحروف</title>
+<style>body{font-family:system-ui,sans-serif;background:#FFF8EE;color:#1F2340;margin:0;padding:20px;max-width:480px;margin:auto}
+h1{font-size:22px}p{color:#5B5F7A}button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:64px;margin:10px 0;border:2px solid #EADFCC;background:#fff;border-radius:14px;font-size:20px;padding:0 18px;color:#1F2340}
+b{font-size:26px}span{direction:ltr;font-size:18px;color:#5B5F7A}h2{font-size:18px;margin-top:28px}</style></head>
+<body>
+<h1>اختبار نطق حرف A</h1>
+<p>اضغط كل زر، وقل لي رقم اللي ينطق "إيه" صح.</p>
+<div id="a"></div>
+<h2>تأكد من باقي الحروف (المفروض بدون كابيتال)</h2>
+<div id="o"></div>
+<script>
+let VO=[];const lv=()=>{try{VO=speechSynthesis.getVoices()}catch(e){}};lv();try{speechSynthesis.onvoiceschanged=lv}catch(e){}
+function say(t){const s=speechSynthesis;s.cancel();lv();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.6;const v=VO.find(x=>/^en[-_]US/i.test(x.lang))||VO.find(x=>/^en/i.test(x.lang));if(v)u.voice=v;s.speak(u);s.resume()}
+const A=['a','A.','ey','eh','eigh','ae'];
+document.getElementById('a').innerHTML=A.map((t,i)=>`<button data-t="${t}"><b>${i+1}</b><span>${t}</span></button>`).join('');
+document.getElementById('o').innerHTML=['b','g','m','z'].map(t=>`<button data-t="${t}"><b>${t.toUpperCase()}</b><span>${t}</span></button>`).join('');
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>say(b.dataset.t));
+</script></body></html>
