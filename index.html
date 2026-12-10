@@ -161,6 +161,7 @@ async function render(){
   if(v==='reading')return vReading();
   if(v==='puzzle')return vPuzzle();
   if(v==='tiny')return vTiny();
+  if(v==='game')return vGame();
   if(v==='parent')return vParent();
 }
 
@@ -345,23 +346,122 @@ async function vPuzzle(){
   $('#ck').onclick=async()=>{if($('#an').value.trim().toLowerCase()!==word)return toast('قريب، جرّب مرة ثانية');speak(word);if(!S.log.puzzle){await saveLog({puzzle:true});await addPts(5)}toast('صح، أحسنت');go('home')};
 }
 
+const LW={
+A:[['apple','تفاحة','🍎','I eat an apple.'],['ant','نملة','🐜','The ant is small.'],['airplane','طائرة','✈️','The airplane is in the sky.']],
+B:[['ball','كرة','⚽','I kick the ball.'],['banana','موز','🍌','The banana is yellow.'],['bird','طائر','🐦','The bird can fly.']],
+C:[['cat','قطة','🐱','The cat says meow.'],['car','سيارة','🚗','Dad drives the car.'],['cake','كعكة','🎂','I like cake.']],
+D:[['dog','كلب','🐶','The dog can run.'],['duck','بطة','🦆','The duck can swim.'],['door','باب','🚪','Open the door.']],
+E:[['egg','بيضة','🥚','I eat an egg.'],['elephant','فيل','🐘','The elephant is big.'],['eye','عين','👁️','I see with my eye.']],
+F:[['fish','سمكة','🐟','The fish can swim.'],['flower','زهرة','🌸','The flower is pink.'],['frog','ضفدع','🐸','The frog can jump.']],
+G:[['girl','بنت','👧','The girl is happy.'],['grapes','عنب','🍇','I like grapes.'],['gift','هدية','🎁','This gift is for you.']],
+H:[['horse','حصان','🐴','The horse can run.'],['hat','قبعة','👒','I have a hat.'],['house','بيت','🏠','This is my house.']],
+I:[['ice','ثلج','🧊','The ice is cold.'],['ice cream','آيس كريم','🍦','I love ice cream.'],['insect','حشرة','🐞','The insect is small.']],
+J:[['juice','عصير','🧃','I drink juice.'],['jacket','جاكيت','🧥','Wear your jacket.'],['jelly','جيلي','🍮','I like jelly.']],
+K:[['kite','طائرة ورقية','🪁','I fly my kite.'],['key','مفتاح','🔑','This is my key.'],['king','ملك','🤴','The king has a crown.']],
+L:[['lion','أسد','🦁','The lion is strong.'],['lemon','ليمون','🍋','The lemon is yellow.'],['leaf','ورقة شجر','🍃','The leaf is green.']],
+M:[['moon','قمر','🌙','I see the moon.'],['milk','حليب','🥛','I drink milk.'],['monkey','قرد','🐒','The monkey eats a banana.']],
+N:[['nose','أنف','👃','This is my nose.'],['nut','مكسرات','🥜','I eat a nut.'],['night','ليل','🌃','Good night.']],
+O:[['orange','برتقال','🍊','The orange is sweet.'],['owl','بومة','🦉','The owl says hoo.'],['octopus','أخطبوط','🐙','The octopus has eight legs.']],
+P:[['pen','قلم','🖊️','I write with a pen.'],['pizza','بيتزا','🍕','I like pizza.'],['panda','باندا','🐼','The panda is black and white.']],
+Q:[['queen','ملكة','👸','The queen has a crown.'],['question','سؤال','❓','I have a question.'],['quiet','هادئ','🤫','Be quiet, please.']],
+R:[['red','أحمر','🟥','The apple is red.'],['rabbit','أرنب','🐰','The rabbit can hop.'],['rain','مطر','🌧️','I like the rain.']],
+S:[['sun','شمس','☀️','The sun is hot.'],['star','نجمة','⭐','I see a star.'],['snake','ثعبان','🐍','The snake is long.']],
+T:[['tree','شجرة','🌳','The tree is tall.'],['tiger','نمر','🐯','The tiger is orange.'],['train','قطار','🚂','The train is fast.']],
+U:[['umbrella','مظلة','☂️','I have an umbrella.'],['up','فوق','⬆️','Look up!'],['unicorn','يونيكورن','🦄','The unicorn is white.']],
+V:[['van','فان','🚐','We go in the van.'],['vegetables','خضار','🥦','I eat vegetables.'],['volcano','بركان','🌋','The volcano is hot.']],
+W:[['water','ماء','💧','I drink water.'],['watermelon','بطيخ','🍉','The watermelon is big.'],['whale','حوت','🐋','The whale is in the sea.']],
+X:[['box','صندوق','📦','The toy is in the box.'],['fox','ثعلب','🦊','The fox is red.'],['six','ستة','6️⃣','I have six toys.']],
+Y:[['yellow','أصفر','🟨','The sun is yellow.'],['yogurt','زبادي','🥣','I eat yogurt.'],['yo-yo','يويو','🪀','I play with my yo-yo.']],
+Z:[['zebra','حمار وحشي','🦓','The zebra has stripes.'],['zero','صفر','0️⃣','Zero is a number.'],['zigzag','متعرج','⚡','The line goes zigzag.']]
+};
+const ABC=Object.keys(LW);
+const SAYL=k=>k==='A'?'ay':k;
+const weekLetters=()=>{const i=(week()*2)%26;return [ABC[i],ABC[i+1]]};
+const openLetters=()=>ABC.slice(0,Math.min(26,Math.max(4,(week()+1)*2)));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pickN=(a,n)=>shuffle(a).slice(0,n);
+
 function vTiny(){
-  const c=S.child,L=S.log;
-  app.innerHTML=`<div class="row"><h1>${esc(c.name)}</h1><span class="chip">${c.points||0} نجمة</span></div><p class="mut">اضغطي على الحرف واسمعي</p>
-  <div id="wd" style="text-align:center;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"></div>
-  <div class="letters">${Object.keys(LETTERS).map((k,i)=>`<button data-l="${k}" style="background:${TILE[i%4]}" class="en">${k}${k.toLowerCase()}</button>`).join('')}</div>
-  <button class="btn ${L.reading_pages>0?'b4':'b1'}" id="st">${L.reading_pages>0?'قرأنا قصة اليوم':'قرأنا قصة اليوم مع بابا أو ماما'}</button>
-  <button class="back" id="bk">تبديل المستخدم</button>`;
-  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const l=b.dataset.l,[w,ar,e]=LETTERS[l];$('#wd').innerHTML=`<div style="font-size:80px;line-height:1">${e}</div><div class="en" style="font-size:34px;font-weight:700">${l} ${l.toLowerCase()} · ${w}</div><div style="font-size:22px;color:var(--teal);font-weight:700">${ar}</div>`;speakSeq([{t:l+' is for '+w,l:'en'}],.6)});
+  const c=S.child,L=S.log,tab=S.tinyTab||'letters';
+  const wl=weekLetters();const cur=S.tinyLetter||wl[0];
+  const head=`<div class="row"><h1>${esc(c.name)}</h1><span class="chip">${c.points||0} نجمة</span></div>
+  <div class="grid2"><button class="btn ${tab==='letters'?'b2':'b3'}" data-tab="letters">الحروف</button><button class="btn ${tab==='games'?'b2':'b3'}" data-tab="games">الألعاب</button></div>`;
+  let body='';
+  if(tab==='letters'){
+    body=`<p class="mut">حرفا الأسبوع: <b class="en">${wl[0]} ${wl[0].toLowerCase()}</b> و <b class="en">${wl[1]} ${wl[1].toLowerCase()}</b></p>
+    <div class="card" style="text-align:center"><div class="en" style="font-size:64px;font-weight:700;line-height:1.2">${cur} ${cur.toLowerCase()}</div></div>
+    <div style="display:flex;flex-direction:column;gap:10px">${LW[cur].map((x,i)=>`<button class="step" data-w="${i}" style="justify-content:flex-start;gap:14px"><span style="font-size:48px;line-height:1">${x[2]}</span><span><b class="en" style="font-size:22px">${esc(x[0])}</b><small>${esc(x[1])}</small><small class="en" id="se-${i}" style="display:block"></small></span></button>`).join('')}</div>
+    <p class="mut">كل الحروف</p>
+    <div class="letters">${ABC.map((k,i)=>`<button data-l="${k}" style="background:${wl.includes(k)?'#F29E2E':TILE[i%4]};${k===cur?'outline:3px solid #1F2340':''}" class="en">${k}${k.toLowerCase()}</button>`).join('')}</div>`;
+  }else{
+    body=`<p class="mut">العبي لعبة وخذي نجمتين</p><div style="display:flex;flex-direction:column;gap:10px">
+    <button class="btn b1" data-g="listen" style="min-height:72px;font-size:19px">اسمعي واختاري الصورة</button>
+    <button class="btn b4" data-g="first" style="min-height:72px;font-size:19px">وين الحرف؟</button>
+    <button class="btn b2" data-g="case" style="min-height:72px;font-size:19px">الكبير والصغير</button>
+    <button class="btn b3" data-g="memory" style="min-height:72px;font-size:19px">لعبة الذاكرة</button></div>`;
+  }
+  app.innerHTML=head+body+`<button class="btn ${L.reading_pages>0?'b4':'b1'}" id="st">${L.reading_pages>0?'قرأنا قصة اليوم':'قرأنا قصة اليوم مع بابا أو ماما'}</button><button class="back" id="bk">تبديل المستخدم</button>`;
+  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tinyTab=b.dataset.tab;go('tiny')});
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{S.tinyLetter=b.dataset.l;speakSeq([{t:SAYL(b.dataset.l),l:'en'}],.6);go('tiny')});
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const x=LW[cur][+b.dataset.w];app.querySelector('#se-'+b.dataset.w).textContent=x[3];speakSeq([{t:x[0],l:'en'},{t:x[3],l:'en'}],.6)});
+  app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>go('game',b.dataset.g));
   $('#st').onclick=async()=>{if(!(L.reading_pages>0)){await saveLog({reading_pages:1,book:'قصة مع الوالدين'});await addPts(5);toast('نجمة جديدة')}go('tiny')};
-  $('#bk').onclick=()=>{S.child=null;go('kids')};
+  $('#bk').onclick=()=>{S.child=null;S.tinyTab=null;S.tinyLetter=null;go('kids')};
+}
+
+async function saveLetters(hits){
+  const c=S.child;const ks=Object.keys(hits);if(!ks.length)return;
+  const words=ks.map(k=>'letter:'+k);
+  const ex=chk(await sb.from('word_progress').select('*').eq('child_id',c.id).in('word',words));
+  const rows=ks.map(k=>{const o=ex.find(x=>x.word==='letter:'+k)||{seen:0,correct:0};return {child_id:c.id,word:'letter:'+k,box:0,due:addDays(today(),3650),seen:o.seen+hits[k].s,correct:o.correct+hits[k].c}});
+  chk(await sb.from('word_progress').upsert(rows,{onConflict:'child_id,word'}));
+}
+
+function vGame(){
+  const kind=S.arg,letters=openLetters(),ROUNDS=5;let r=0,score=0;const hits={};
+  const hit=(k,ok)=>{hits[k]=hits[k]||{s:0,c:0};hits[k].s++;if(ok)hits[k].c++};
+  const finish=async()=>{await saveLetters(hits);await addPts(2);app.innerHTML=`<div class="flash"><div style="font-size:80px">⭐⭐</div><h1>أحسنتِ</h1><p>${kind==='memory'?'خلصتِ اللعبة':`${score} من ${ROUNDS}`}</p></div><button class="btn b1" id="bk2">ارجعي</button>`;speakSeq([{t:'Well done!',l:'en'}],.8);$('#bk2').onclick=()=>go('tiny')};
+  const back=`<button class="back" id="bk">رجوع</button>`;
+  const bindBack=()=>{$('#bk').onclick=()=>go('tiny')};
+  if(kind==='memory'){
+    const items=pickN(letters,3).map(k=>({k,x:LW[k][0]}));
+    let cards=shuffle([...items,...items].map((it,i)=>({...it,id:i,open:false,done:false})));let first=null,lock=false;
+    const draw=()=>{app.innerHTML=back+`<h2>لعبة الذاكرة</h2><p class="mut">اقلبي بطاقتين متشابهتين</p><div class="grid3">${cards.map(cd=>`<button class="opt" data-c="${cd.id}" style="min-height:96px;font-size:44px;${cd.done?'background:#DDF1EE':''}">${cd.open||cd.done?cd.x[2]:'?'}</button>`).join('')}</div>`;bindBack();
+      app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(lock)return;const cd=cards.find(x=>x.id==b.dataset.c);if(cd.open||cd.done)return;cd.open=true;speakSeq([{t:cd.x[0],l:'en'}],.7);
+        if(!first){first=cd;return draw()}
+        const a=first;first=null;draw();
+        if(a.k===cd.k){a.done=cd.done=true;hit(cd.k,true);if(cards.every(x=>x.done))setTimeout(finish,700);else setTimeout(draw,400)}
+        else{lock=true;hit(cd.k,false);setTimeout(()=>{a.open=cd.open=false;lock=false;draw()},1100)}
+      })};
+    return draw();
+  }
+  const round=()=>{
+    if(r>=ROUNDS)return finish();
+    const k=letters[Math.floor(Math.random()*letters.length)];
+    const others=pickN(letters.filter(x=>x!==k),2);
+    let prompt='',opts=[],correct=0;
+    if(kind==='listen'){const w=LW[k][Math.floor(Math.random()*3)];opts=shuffle([{k,x:w},...others.map(o=>({k:o,x:LW[o][0]}))]);correct=opts.findIndex(o=>o.k===k);prompt=`<p class="mut">اسمعي واختاري الصورة</p><button class="btn b3" id="rep">اسمعي مرة ثانية</button>`;setTimeout(()=>speakSeq([{t:w[0],l:'en'}],.6),300);S.say=w[0]}
+    if(kind==='first'){opts=shuffle([{k,x:LW[k][0]},...others.map(o=>({k:o,x:LW[o][0]}))]);correct=opts.findIndex(o=>o.k===k);prompt=`<p class="mut">أي صورة تبدأ بالحرف</p><div class="en" style="font-size:72px;font-weight:700;text-align:center">${k} ${k.toLowerCase()}</div>`;S.say=SAYL(k)}
+    if(kind==='case'){opts=shuffle([k,...others]).map(o=>({k:o}));correct=opts.findIndex(o=>o.k===k);prompt=`<p class="mut">اختاري الحرف الصغير</p><div class="en" style="font-size:80px;font-weight:700;text-align:center">${k}</div>`;S.say=null}
+    app.innerHTML=back+`<div class="row"><h2>${r+1} من ${ROUNDS}</h2><span class="chip">${'⭐'.repeat(score)||'-'}</span></div>${prompt}
+    <div class="grid3">${opts.map((o,i)=>`<button class="opt" data-o="${i}" style="min-height:110px;font-size:${kind==='case'?'52px':'56px'}">${kind==='case'?`<span class="en">${o.k.toLowerCase()}</span>`:o.x[2]}</button>`).join('')}</div>`;
+    bindBack();const rep=$('#rep');if(rep)rep.onclick=()=>speakSeq([{t:S.say,l:'en'}],.6);
+    app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.o,ok=i===correct;hit(k,ok);
+      app.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);
+      b.classList.add(ok?'ok':'no');app.querySelector(`[data-o="${correct}"]`).classList.add('ok');
+      if(ok){score++;speakSeq([{t:'Great!',l:'en'}],.9)}else if(S.say)speakSeq([{t:S.say,l:'en'}],.6);
+      r++;setTimeout(round,ok?900:1800);
+    });
+  };
+  round();
 }
 
 async function vParent(){
   app.innerHTML='<p class="mut">جاري تحميل اللوحة...</p>';
   await loadKids();
   const ids=S.children.map(c=>c.id);
-  const wp=chk(await sb.from('word_progress').select('child_id,box,seen,correct').in('child_id',ids));
+  const wp=chk(await sb.from('word_progress').select('child_id,word,box,seen,correct').in('child_id',ids)).filter(x=>!x.word.startsWith('letter:'));
   const since=addDays(today(),-6);
   const logs=chk(await sb.from('daily_log').select('*').in('child_id',ids).gte('day',since));
   const pend=chk(await sb.from('daily_log').select('*').in('child_id',ids).eq('sentence_status','pending').order('day',{ascending:false}));
@@ -371,13 +471,14 @@ async function vParent(){
     const days=logs.filter(x=>x.child_id===c.id&&([x.words_done,x.grammar,x.homework,x.puzzle,x.reading_pages>0,!!x.new_word].filter(Boolean).length>=3||(c.kind==='tiny'&&x.reading_pages>0))).length;
     return `<tr><td><b>${esc(c.name)}</b></td><td>${c.kind==='tiny'?'-':w.filter(x=>x.box>=3).length}</td><td>${c.kind==='tiny'||!seen?'-':Math.round(cor/seen*100)+'%'}</td><td>${days} من 7</td><td>${c.points||0}</td></tr>`}).join('');
   const lama=S.children.find(c=>c.kind==='tiny');
+  const lamaL=lama?chk(await sb.from('word_progress').select('word,correct').eq('child_id',lama.id).like('word','letter:%')).filter(x=>x.correct>=3).map(x=>x.word.slice(7)).sort():[];
   app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>لوحة الأب</h1>
   <div class="card"><table><tr><td class="mut">الابن</td><td class="mut">كلمات ثابتة</td><td class="mut">التذكر</td><td class="mut">التزام 7 أيام</td><td class="mut">نقاط</td></tr>${rows}</table>
   <p class="mut" style="margin-top:8px">الكلمة الثابتة: نجح فيها 3 مراجعات متتالية. اليوم الملتزم: 3 مهام أو أكثر.</p></div>
   <h2>جمل تنتظر مراجعتك (${pend.length})</h2>
   ${pend.length?pend.map(p=>`<div class="card"><div class="row"><b>${esc(nm(p.child_id))}</b><span class="mut">${esc(p.day)}</span></div><p class="mut">الكلمة: <span class="en">${esc(p.new_word)}</span></p><p class="en" style="font-size:18px;text-align:left">${esc(p.sentence)}</p>
   <div class="grid2" style="margin-top:8px"><button class="btn b4" data-ok="${p.id}" data-c="${p.child_id}">صحيحة</button><button class="btn b3" data-fix="${p.id}">تحتاج تعديل</button></div></div>`).join(''):'<p class="mut">لا توجد جمل جديدة.</p>'}
-  ${lama?`<h2>قائمة ${esc(lama.name)} الشهرية</h2><div class="card grid2"><div><label for="lk">حروف تعرفها</label><input id="lk" type="number" min="0" max="26" value="${lama.letters_known||0}"></div><div><label for="wk">كلمات تعرفها</label><input id="wk" type="number" min="0" value="${lama.words_known||0}"></div><button class="btn b2" id="ls" style="grid-column:1/-1">حفظ</button></div>`:''}
+  ${lama?`<h2>قائمة ${esc(lama.name)} الشهرية</h2><div class="card grid2"><p style="grid-column:1/-1">أتقنت في الألعاب ${lamaL.length} حرفًا${lamaL.length?`: <span class="en">${lamaL.join(' ')}</span>`:''}</p><div><label for="lk">حروف تعرفها</label><input id="lk" type="number" min="0" max="26" value="${lama.letters_known||0}"></div><div><label for="wk">كلمات تعرفها</label><input id="wk" type="number" min="0" value="${lama.words_known||0}"></div><button class="btn b2" id="ls" style="grid-column:1/-1">حفظ</button></div>`:''}
   <h2>إعدادات الكلمات</h2><p class="mut">كلمات المنهج: كل سطر كلمة ومعناها، مثل: library : مكتبة. تظهر قبل القائمة العامة. اترك العدد فاضي ليتدرج تلقائيًا.</p>
   ${S.children.filter(c=>c.kind!=='tiny').map(c=>`<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>${esc(c.name)}</b><div><label for="dn-${c.id}">كلمات جديدة في اليوم (الآن ${quota(c)})</label><input id="dn-${c.id}" type="number" min="1" max="15" value="${c.daily_new||''}" placeholder="تلقائي"></div><div><label for="cw-${c.id}">كلمات المنهج</label><textarea id="cw-${c.id}" dir="ltr">${esc(c.custom_words||'')}</textarea></div><button class="btn b2" data-cfg="${c.id}">حفظ</button></div>`).join('')}
   <h2>إعادة تعيين رمز ابن</h2><div class="grid2">${S.children.filter(c=>c.kind!=='tiny').map(c=>`<button class="btn b3" data-pin="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
