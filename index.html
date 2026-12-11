@@ -187,6 +187,7 @@ async function render(){
   if(v==='play')return vPlay();
   if(v==='brain')return vBrain();
   if(v==='story')return vStory();
+  if(v==='vstory')return vVS();
 }
 
 function vAuth(){
@@ -216,11 +217,11 @@ async function openKid(){await loadLog();go(S.child.kind==='tiny'?'tiny':'home')
 
 function vPin(){
   const a=S.arg;let code='',first=null;
-  const title=a.who==='parent'?(a.mode==='set'?'اختر رمز لوحة الأب':'رمز لوحة الأب'):(a.mode==='set'?`${esc(S.child.name)}، اختر رمزك السري`:`رمز ${esc(S.child.name)}`);
+  const title=a.who==='parent'?(a.mode==='set'?'اختر رمز لوحة الأب':'رمز لوحة الأب'):a.then==='change'?'اكتب رمزك الحالي':(a.mode==='set'?(a.change?'اختر رمزك الجديد':`${esc(S.child.name)}، اختر رمزك السري`):`رمز ${esc(S.child.name)}`);
   const draw=(msg)=>{app.innerHTML=`<button class="back" id="bk">رجوع</button><h1 style="text-align:center">${title}</h1><p class="mut" style="text-align:center">${msg||'4 أرقام'}</p>
   <div class="dots">${[0,1,2,3].map(i=>`<span class="${i<code.length?'f':''}"></span>`).join('')}</div>
   <div class="pad" dir="ltr">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button class="btn b3" data-k="${k}" aria-label="${k==='⌫'?'مسح':k}">${k}</button>`).join('')}</div>`;
-  $('#bk').onclick=()=>go('kids');
+  $('#bk').onclick=()=>go(a.then||a.change?'home':'kids');
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));};
   const salt=()=>a.who==='parent'?'parent':S.child.id;
   const tgt=()=>a.who==='parent'?S.settings:S.child;
@@ -237,12 +238,13 @@ function vPin(){
       const ok=a.who==='parent'?h===S.settings.parent_pin_hash:h===S.child.pin_hash;
       code='';if(!ok){fb(false,app.querySelector('.dots'));return draw(await fail())}
       if(tgt().pin_fail){const p={pin_fail:0};tgt().pin_fail=0;if(a.who==='parent')await sb.from('settings').update(p).eq('owner',tgt().owner);else await sb.from('children').update(p).eq('id',tgt().id)}
+      if(a.then==='change')return go('pin',{who:'child',mode:'set',change:true});
       return a.who==='parent'?go('parent'):openKid();
     }
     if(!first){first=code;code='';return draw('اكتبه مرة ثانية للتأكيد')}
     if(first!==code){first=null;code='';return draw('الرمزان مختلفان، ابدأ من جديد')}
     if(a.who==='parent'){const uid=(await sb.auth.getUser()).data.user.id;chk(await sb.from('settings').upsert({owner:uid,parent_pin_hash:h}).select());S.settings={parent_pin_hash:h};go('parent')}
-    else{chk(await sb.from('children').update({pin_hash:h}).eq('id',S.child.id));S.child.pin_hash=h;openKid()}
+    else{chk(await sb.from('children').update({pin_hash:h}).eq('id',S.child.id));S.child.pin_hash=h;if(a.change){toast('تم تغيير رمزك');go('home')}else openKid()}
   }
   draw(lockLeft()?`مقفل. انتظر ${lockLeft()} دقائق`:'');
 }
@@ -264,9 +266,10 @@ async function vHome(){
   const doneN=steps.filter(s=>s[3]).length;
   const firstOpen=[...steps].reverse().find(s=>!s[3]);
   const ext=[['play','race','سباق المعنى',XL.g1!==undefined?`أفضل نتيجة ${XL.g1}`:'اختر المعنى بسرعة',XL.g1!==undefined],['play','spell','اسمع واكتب',XL.g2!==undefined?`أفضل نتيجة ${XL.g2}`:'اسمع الكلمة واكتبها',XL.g2!==undefined],['brain','','لغز المخ',XL.brain?(XL.brainOk?'حليته صح':'تم'):'لغز جديد اليوم',XL.brain],['story','','قصة اليوم',XL.story?'تم':'اقرأ واسمع وجاوب',XL.story]];
-  const extraN=ext.filter(e=>e[4]).length;const pct=Math.round((doneN+extraN)/10*100);
-  app.innerHTML=`${navigator.onLine?'':'<div class="offline">بدون إنترنت. التقدّم ما ينحفظ لين يرجع</div>'}<div class="row"><div><span class="mut">مرحبًا</span><h1>${esc(c.name)}</h1></div><span class="chip">${st} ${st===1?'يوم':'أيام'} متتالية${stt.fr?` · حماية ${stt.fr}`:''}</span></div>
-  <div class="goal"><div class="row"><span>هدف اليوم: 15 دقيقة</span><b style="font-size:20px">${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><small>${doneN} من 6 درجات · ${extraN} من 4 ألعاب وألغاز</small></div>
+  if(lvl(c)==='small')ext.push(['vstory','','قصة القيم',XL.vstory?'تم':vsToday().th,XL.vstory]);
+  const extraN=ext.filter(e=>e[4]).length;const pct=Math.round((doneN+extraN)/(6+ext.length)*100);
+  app.innerHTML=`${navigator.onLine?'':'<div class="offline">بدون إنترنت. التقدّم ما ينحفظ لين يرجع</div>'}<div class="row"><button class="btn b3" id="chg" style="min-height:44px;width:auto;padding:0 16px;font-size:15px">غيّر رمزي</button><button class="btn b2" id="out2" style="min-height:44px;width:auto;padding:0 20px;font-size:15px">خروج</button></div><div class="row"><div><span class="mut">مرحبًا</span><h1>${esc(c.name)}</h1></div><span class="chip">${st} ${st===1?'يوم':'أيام'} متتالية${stt.fr?` · حماية ${stt.fr}`:''}</span></div>
+  <div class="goal"><div class="row"><span>هدف اليوم: 15 دقيقة</span><b style="font-size:20px">${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><small>${doneN} من 6 درجات · ${extraN} من ${ext.length} ألعاب وألغاز</small></div>
   <div class="row"><span class="mut">اصعد درجة درجة، من تحت لفوق</span><span class="mut">${c.points||0} نقطة</span></div>
   <div class="ladder">${steps.map((s,i)=>`<button class="step ${s[3]?'done':(firstOpen&&s[0]===firstOpen[0]?'now':'')}" data-s="${s[0]}" style="margin-inline-start:${(5-i)*18}px"><span><b>${esc(s[1])}</b><small>${esc(s[2])}</small></span>${s[3]?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>
   <h2 style="margin-top:6px">الألعاب والألغاز</h2>
@@ -274,6 +277,7 @@ async function vHome(){
   <h2 style="margin-top:6px">شاراتك</h2><div class="badges">${BADGES.map(b=>`<span class="${badges.includes(b[0])?'':'off'}">${esc(b[1])}</span>`).join('')}</div>
   <button class="back" id="bk">تبديل المستخدم</button>`;
   $('#bk').onclick=()=>{S.child=null;go('kids')};
+  $('#out2').onclick=()=>{S.child=null;go('kids')};$('#chg').onclick=()=>go('pin',{who:'child',mode:'enter',then:'change'});
   app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>go(b.dataset.x,b.dataset.a));
   app.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
     const k=b.dataset.s;
@@ -446,12 +450,12 @@ function vTiny(){
     <button class="btn b2" data-g="case" style="min-height:72px;font-size:19px">الكبير والصغير</button>
     <button class="btn b3" data-g="memory" style="min-height:72px;font-size:19px">لعبة الذاكرة</button></div>`;
   }
-  app.innerHTML=head+body+`<button class="btn ${L.reading_pages>0?'b4':'b1'}" id="st">${L.reading_pages>0?'قرأنا قصة اليوم':'قرأنا قصة اليوم مع بابا أو ماما'}</button><button class="back" id="bk">تبديل المستخدم</button>`;
+  app.innerHTML=head+body+`<button class="btn ${(L.extra||{}).vstory?'b4':'b1'}" id="st">${(L.extra||{}).vstory?'قرأنا قصة اليوم':'قصة اليوم مع بابا أو ماما'}</button><button class="back" id="bk">تبديل المستخدم</button>`;
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tinyTab=b.dataset.tab;go('tiny')});
   app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{S.tinyLetter=b.dataset.l;speakSeq([{t:SAYL(b.dataset.l),l:'en'}],.6);go('tiny')});
   app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const x=LW[cur][+b.dataset.w];app.querySelector('#se-'+b.dataset.w).textContent=x[3];speakSeq([{t:x[0],l:'en'},{t:x[3],l:'en'}],.6)});
   app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>go('game',b.dataset.g));
-  $('#st').onclick=async()=>{if(!(L.reading_pages>0)){await saveLog({reading_pages:1,book:'قصة مع الوالدين'});await addPts(5);toast('نجمة جديدة')}go('tiny')};
+  $('#st').onclick=()=>go('vstory');
   $('#bk').onclick=()=>{S.child=null;S.tinyTab=null;S.tinyLetter=null;go('kids')};
 }
 
@@ -746,6 +750,59 @@ async function checkBadges(stats){
   for(const [k] of BADGES)if(rules[k]&&!have.has(k)){have.add(k);got.push(k)}
   if(got.length){await saveKidX({badges:[...have]});await addPts(10*got.length);const n=BADGES.find(b=>b[0]===got[0])[1];toast('شارة جديدة: '+n);fb(true)}
   return [...have];
+}
+
+// ---- Values stories (Arabic + English words) for Lama and Saud ----
+const VS=[
+{th:'النظافة الشخصية',e:'🍽️',t:'بسم الله وكُل بيمينك',s:['جلس فهد على سفرة الغداء مع أهله.','غسل يديه بالماء والصابون قبل الأكل.','قال: بسم الله، وأكل بيده اليمنى ومما يليه.','علّم النبي ﷺ غلامًا صغيرًا فقال: «يا غلام، سمِّ الله، وكُل بيمينك، وكُل مما يليك». رواه البخاري ومسلم.'],en:[['wash','يغسل'],['hands','يدين'],['I wash my hands.','أغسل يدي.']],q:['بأي يد نأكل؟',['اليمنى','اليسرى','بالاثنتين'],0],l:'نغسل أيدينا ونسمي الله ونأكل باليمين.'},
+{th:'النظافة العامة',e:'🌿',t:'غصن الشوك',s:['أخبرنا النبي ﷺ عن رجل كان يمشي في طريق.','وجد غصن شوك في الطريق قد يؤذي الناس.','أبعده عن الطريق، فشكر الله له وغفر له. رواه البخاري ومسلم.','واليوم رأت سارة علبة فارغة في الشارع، فرمتها في السلة.'],en:[['street','شارع'],['bin','سلة النفايات'],['Put it in the bin.','ضعها في السلة.']],q:['ماذا فعل الرجل بغصن الشوك؟',['أبعده عن الطريق','تركه','رماه على الناس'],0],l:'إبعاد الأذى عن الطريق عمل يحبه الله.'},
+{th:'أخلاق الإسلام',e:'🗣️',t:'الولد الصادق',s:['كسر سلمان كوبًا في المطبخ بالخطأ.','خاف قليلًا، لكنه ذهب إلى أمه وقال: أنا كسرته.','فرحت أمه بصدقه وقالت: أحسنت يا سلمان.','قال النبي ﷺ: «عليكم بالصدق، فإن الصدق يهدي إلى البر، وإن البر يهدي إلى الجنة». رواه البخاري ومسلم.'],en:[['truth','الصدق'],['sorry','آسف'],['I am sorry.','أنا آسف.']],q:['ماذا قال سلمان لأمه؟',['أنا كسرته','القطة كسرته','لا أعرف'],0],l:'الصدق يوصل إلى الجنة.'},
+{th:'سيرة الرسول ﷺ',e:'🌙',t:'مولد النبي ﷺ',s:['وُلد نبينا محمد ﷺ في مكة في عام الفيل.','مات أبوه عبدالله قبل أن يولد، فعاش يتيمًا.','ماتت أمه آمنة وهو صغير، فكفله جده عبدالمطلب ثم عمه أبو طالب.','كبر ﷺ وهو صادق أمين يحبه الناس.'],en:[['Makkah','مكة'],['mother','أم'],['father','أب']],q:['أين وُلد النبي ﷺ؟',['في مكة','في المدينة','في الطائف'],0],l:'نحب نبينا ﷺ ونتعلم سيرته.'},
+{th:'الكبير والصغير',e:'👋',t:'من يبدأ بالسلام؟',s:['دخل عبدالله المجلس وفيه جده.','بدأ عبدالله بالسلام وقال: السلام عليكم يا جدي.','ابتسم الجد وقال: وعليكم السلام ورحمة الله.','قال النبي ﷺ: «يسلّم الصغير على الكبير». رواه البخاري.'],en:[['hello','مرحبًا'],['grandfather','جد'],['Good morning!','صباح الخير!']],q:['من يبدأ بالسلام؟',['الصغير','الكبير','لا أحد'],0],l:'الصغير يسلم على الكبير احترامًا له.'},
+{th:'احترام النظام',e:'🚦',t:'الإشارة الحمراء',s:['كان سعد مع أبيه في السيارة.','صارت الإشارة حمراء، فوقف أبوه.','قال سعد: الطريق فاضي يا أبي!','قال الأب: النظام يحمينا ويحمي الناس، ننتظر الأخضر.'],en:[['red','أحمر'],['green','أخضر'],['Stop!','قف!']],q:['ماذا نفعل عند الإشارة الحمراء؟',['نقف','نمشي بسرعة','نلعب'],0],l:'نحترم النظام حتى لو ما أحد يشوفنا.'},
+{th:'حب التعلم',e:'📚',t:'طريق إلى الجنة',s:['كان يوسف يحب القراءة كل يوم.','يقرأ صفحة في الصباح وصفحة قبل النوم.','سألته أخته: لماذا تقرأ كثيرًا؟','قال: النبي ﷺ قال: «من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة». رواه مسلم.'],en:[['book','كتاب'],['read','يقرأ'],['I read every day.','أقرأ كل يوم.']],q:['ماذا يحب يوسف؟',['القراءة','النوم','التلفاز'],0],l:'طلب العلم طريق إلى الجنة.'},
+{th:'النظافة الشخصية',e:'🪥',t:'أسنان لامعة',s:['استيقظت نورة من النوم.','غسلت وجهها، ونظفت أسنانها بالفرشاة.','قالت أمها: النبي ﷺ كان يحب السواك.','قال ﷺ: «لولا أن أشق على أمتي لأمرتهم بالسواك عند كل صلاة». رواه البخاري ومسلم.'],en:[['teeth','أسنان'],['toothbrush','فرشاة أسنان'],['I brush my teeth.','أنظف أسناني.']],q:['متى ننظف أسناننا؟',['في الصباح وقبل النوم','مرة في الشهر','لا ننظفها'],0],l:'نظافة الأسنان من نظافة الجسم.'},
+{th:'النظافة العامة',e:'🌳',t:'الحديقة النظيفة',s:['ذهبت العائلة إلى الحديقة.','أكلوا وشربوا ولعبوا كثيرًا.','قبل أن يرجعوا جمعوا كل الأكياس والعلب.','قال الأب: نترك المكان أنظف مما وجدناه.'],en:[['park','حديقة'],['clean','نظيف'],['Keep it clean.','حافظ على نظافته.']],q:['ماذا فعلت العائلة قبل الرجوع؟',['جمعوا النفايات','تركوها','رموها في الماء'],0],l:'نترك المكان أنظف مما وجدناه.'},
+{th:'أخلاق الإسلام',e:'🤲',t:'بر الوالدين',s:['رجع الأب من العمل متعبًا.','أحضر له خالد كأس ماء وقال: تفضل يا أبي.','سُئل النبي ﷺ: أي العمل أحب إلى الله؟','قال: «الصلاة على وقتها»، ثم «بر الوالدين». رواه البخاري ومسلم.'],en:[['water','ماء'],['father','أب'],['Here you are.','تفضل.']],q:['ماذا أحضر خالد لأبيه؟',['ماء','لعبة','كتاب'],0],l:'بر الوالدين من أحب الأعمال إلى الله.'},
+{th:'سيرة الرسول ﷺ',e:'🕋',t:'الصادق الأمين',s:['كانت قريش تبني الكعبة.','اختلفوا: من يضع الحجر الأسود في مكانه؟','جاء محمد ﷺ، فقالوا: جاء الأمين، رضينا به.','وضع الحجر في ثوب، وأمسك كل قوم بطرف، ثم وضعه بيده. كما في كتب السيرة.'],en:[['honest','أمين'],['stone','حجر'],['together','معًا']],q:['بماذا كانت قريش تسمي محمدًا ﷺ؟',['الأمين','القوي','الغني'],0],l:'الأمانة تجعل الناس يثقون بك.'},
+{th:'الكبير والصغير',e:'👴',t:'مساعدة الجد',s:['كان الجد يحمل أكياسًا ثقيلة.','ركض حمد وقال: عنك يا جدي.','حمل حمد الأكياس إلى البيت.','دعا له الجد: الله يسعدك ويوفقك.'],en:[['help','يساعد'],['bag','كيس'],['Can I help you?','أقدر أساعدك؟']],q:['ماذا فعل حمد؟',['ساعد جده','ركض بعيدًا','أكل الحلوى'],0],l:'نساعد الكبير ونحترمه.'},
+{th:'احترام النظام',e:'🧍',t:'الطابور',s:['في المقصف كان الطلاب في طابور.','جاء ماجد متأخرًا، وأراد أن يقف في الأمام.','تذكّر أن هذا ظلم لمن سبقه.','رجع ووقف في آخر الطابور حتى جاء دوره.'],en:[['line','طابور'],['wait','ينتظر'],['Please wait.','انتظر من فضلك.']],q:['أين وقف ماجد في النهاية؟',['آخر الطابور','أول الطابور','لم يقف'],0],l:'ننتظر دورنا ولا نسبق غيرنا.'},
+{th:'حب التعلم',e:'🔁',t:'جرّب مرة ثانية',s:['أرادت ريم أن تكتب حرف الكاف.','حاولت مرة، فلم يكن جميلًا.','حاولت مرة ثانية وثالثة.','في المرة الرابعة كتبته جميلًا، وفرحت كثيرًا.'],en:[['try','يحاول'],['again','مرة ثانية'],['Try again!','حاول مرة ثانية!']],q:['كم مرة حاولت ريم؟',['أربع مرات','مرة واحدة','لم تحاول'],0],l:'التدريب يجعلنا أفضل.'},
+{th:'النظافة الشخصية',e:'🛁',t:'الطهور شطر الإيمان',s:['لعب بدر في الحديقة حتى اتسخت ملابسه.','رجع إلى البيت واستحم.','لبس ملابس نظيفة ومشط شعره.','قال النبي ﷺ: «الطهور شطر الإيمان». رواه مسلم.'],en:[['bath','استحمام'],['clean clothes','ملابس نظيفة'],['I take a bath.','أستحم.']],q:['ماذا فعل بدر بعد اللعب؟',['استحم','نام بملابسه','أكل'],0],l:'الطهارة من الإيمان.'},
+{th:'النظافة العامة',e:'🏫',t:'فصل نظيف',s:['انتهى الدرس، وكانت الأوراق على الأرض.','قال المعلم: من يساعدني؟','قام الطلاب وجمعوا الأوراق ورتبوا الكراسي.','صار الفصل جميلًا، والكل فرحان.'],en:[['classroom','فصل'],['paper','ورقة'],['Pick it up.','التقطها.']],q:['ماذا فعل الطلاب؟',['نظفوا الفصل','خرجوا','رموا أوراقًا أكثر'],0],l:'المكان الذي نتعلم فيه نحافظ عليه.'},
+{th:'أخلاق الإسلام',e:'🐕',t:'الرجل والكلب العطشان',s:['أخبرنا النبي ﷺ عن رجل اشتد عليه العطش، فنزل بئرًا وشرب.','خرج فرأى كلبًا يلهث من العطش.','نزل البئر مرة ثانية وملأ خفه ماء وسقى الكلب.','فشكر الله له وغفر له. رواه البخاري ومسلم.'],en:[['dog','كلب'],['water','ماء'],['The dog is thirsty.','الكلب عطشان.']],q:['ماذا فعل الرجل للكلب؟',['سقاه ماء','ضربه','تركه'],0],l:'الرحمة بالحيوان يحبها الله.'},
+{th:'سيرة الرسول ﷺ',e:'🐪',t:'الهجرة والغار',s:['أمر الله نبيه ﷺ بالهجرة من مكة إلى المدينة.','خرج مع صاحبه أبي بكر رضي الله عنه، واختبآ في غار ثور.','خاف أبو بكر أن يراهما المشركون.','قال له النبي ﷺ: «ما ظنك يا أبا بكر باثنين الله ثالثهما». رواه البخاري ومسلم.'],en:[['cave','غار'],['friend','صاحب'],['Allah is with us.','الله معنا.']],q:['مع من هاجر النبي ﷺ؟',['أبو بكر','عمه','وحده'],0],l:'نثق بالله في كل وقت.'},
+{th:'الكبير والصغير',e:'🧸',t:'أخي الصغير',s:['كان عند سعود لعبة جديدة.','بكى أخوه الصغير يريد أن يلعب.','أعطاه سعود اللعبة وعلّمه كيف يلعب.','ضحك الصغير وصارا يلعبان معًا.'],en:[['brother','أخ'],['toy','لعبة'],['Let us play together.','خلنا نلعب معًا.']],q:['ماذا فعل سعود؟',['شارك أخاه اللعبة','خبأ اللعبة','ضرب أخاه'],0],l:'نرحم الصغير ونشاركه.'},
+{th:'احترام النظام',e:'🏥',t:'الهدوء في المستشفى',s:['زارت العائلة الجدة في المستشفى.','قال الأب: هنا مرضى يحتاجون الراحة.','تكلم الأولاد بصوت منخفض ومشوا بهدوء.','شكرتهم الممرضة على أدبهم.'],en:[['quiet','هادئ'],['hospital','مستشفى'],['Be quiet, please.','اهدأ من فضلك.']],q:['كيف تكلم الأولاد في المستشفى؟',['بصوت منخفض','بصراخ','بغناء'],0],l:'نحترم المكان ومن فيه.'},
+{th:'حب التعلم',e:'❓',t:'السؤال مفتاح العلم',s:['لم يفهم ناصر درس الرياضيات.','خاف أن يسأل حتى لا يضحك عليه أحد.','ثم رفع يده وسأل المعلم.','شرح المعلم مرة ثانية، وفهم ناصر وفهم معه طلاب آخرون.'],en:[['question','سؤال'],['teacher','معلم'],['Can you explain, please?','تقدر تشرح من فضلك؟']],q:['ماذا فعل ناصر عندما لم يفهم؟',['سأل المعلم','نام','سكت'],0],l:'لا تستحِ أن تسأل.'},
+{th:'النظافة الشخصية',e:'✂️',t:'الأظافر النظيفة',s:['لاحظت أم لمى أن أظافرها طويلة.','قالت: تقليم الأظافر من سنن الفطرة، كما في صحيحي البخاري ومسلم.','قلّمت الأم أظافر لمى بلطف.','صارت يداها نظيفتين وجميلتين.'],en:[['nails','أظافر'],['short','قصير'],['My hands are clean.','يداي نظيفتان.']],q:['تقليم الأظافر من ماذا؟',['من سنن الفطرة','من اللعب','لا شيء'],0],l:'نقلّم أظافرنا ونحافظ على نظافتها.'},
+{th:'النظافة العامة',e:'🕌',t:'مسجدنا نظيف',s:['ذهب أحمد مع أبيه إلى المسجد.','رأى منديلًا على السجاد، فأخذه ورماه في السلة.','رتّب المصاحف في الرف.','قال أبوه: بيوت الله نحافظ عليها نظيفة.'],en:[['mosque','مسجد'],['tidy','مرتب'],['This is our mosque.','هذا مسجدنا.']],q:['ماذا فعل أحمد بالمنديل؟',['رماه في السلة','تركه','أعطاه لأحد'],0],l:'نحافظ على نظافة المساجد.'},
+{th:'أخلاق الإسلام',e:'💬',t:'الكلمة الطيبة',s:['حزنت هند لأن رسمتها لم تكتمل.','قالت لها صديقتها: رسمتك جميلة، وبتكملينها.','ابتسمت هند وشعرت بالسعادة.','قال النبي ﷺ: «الكلمة الطيبة صدقة». رواه البخاري ومسلم.'],en:[['kind','لطيف'],['word','كلمة'],['Well done!','أحسنت!']],q:['ماذا قالت الصديقة؟',['كلمة طيبة','كلمة تضايق','لا شيء'],0],l:'الكلمة الطيبة صدقة.'},
+{th:'سيرة الرسول ﷺ',e:'💗',t:'رحمة النبي ﷺ بالأطفال',s:['كان النبي ﷺ يحب الأطفال ويرحمهم.','كان يحمل حفيدته أمامة وهو يصلي.','إذا سجد وضعها، وإذا قام حملها. رواه البخاري ومسلم.','نتعلم من نبينا ﷺ الرحمة بالصغار.'],en:[['mercy','رحمة'],['child','طفل'],['I love my family.','أحب عائلتي.']],q:['من كان النبي ﷺ يحمل في الصلاة؟',['حفيدته أمامة','قطة','كتابًا'],0],l:'الرحمة بالصغار من أخلاق نبينا ﷺ.'},
+{th:'الكبير والصغير',e:'👨‍🏫',t:'احترام المعلم',s:['دخل المعلم الفصل.','وقف الطلاب وقالوا: السلام عليكم يا أستاذ.','استمعوا إليه بانتباه ولم يقاطعوه.','قال المعلم: أنتم طلاب مؤدبون.'],en:[['teacher','معلم'],['listen','يستمع'],['Thank you, teacher.','شكرًا يا أستاذ.']],q:['كيف استمع الطلاب للمعلم؟',['بانتباه','وهم يلعبون','لم يستمعوا'],0],l:'نحترم من يعلمنا.'},
+{th:'احترام النظام',e:'🚗',t:'حزام الأمان',s:['ركبت العائلة السيارة.','قبل أن يتحرك الأب قال: الأحزمة!','ربط الجميع حزام الأمان، والصغار جلسوا في الخلف.','قال الأب: الآن نقدر نمشي بأمان.'],en:[['seat belt','حزام الأمان'],['car','سيارة'],['Buckle up!','اربط الحزام!']],q:['ماذا نفعل قبل أن تتحرك السيارة؟',['نربط الحزام','نفتح الباب','نقف'],0],l:'النظام يحافظ على سلامتنا.'},
+{th:'حب التعلم',e:'🌱',t:'كل يوم شيء جديد',s:['قرر فيصل أن يتعلم كلمة إنجليزية كل يوم.','في الأسبوع الأول تعلم سبع كلمات.','بعد شهر صار يعرف ثلاثين كلمة.','قال: القليل كل يوم يصير كثيرًا.'],en:[['learn','يتعلم'],['every day','كل يوم'],['I learn a new word.','أتعلم كلمة جديدة.']],q:['كم كلمة عرف فيصل بعد شهر؟',['ثلاثين','واحدة','لا شيء'],0],l:'القليل الدائم يصير كثيرًا.'}
+];
+const vsToday=()=>VS[dayN()%VS.length];
+function vVS(){
+  const c=S.child,tiny=c.kind==='tiny',v=vsToday(),done=X().vstory;let pick=null;
+  const opts=shuffle(v.q[1].map((o,i)=>({o,ok:i===v.q[2]})));
+  const back=()=>go(tiny?'tiny':'home');
+  const draw=()=>{
+    app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>قصة اليوم</h2><span class="chip">${esc(v.th)}</span></div>
+    <div class="card" style="text-align:center"><div style="font-size:${tiny?88:64}px;line-height:1.1">${v.e}</div><h2 style="margin-top:8px">${esc(v.t)}</h2></div>
+    ${tiny?'<p class="mut">يقرؤها لك بابا أو ماما</p>':''}
+    <div class="card">${v.s.map(x=>`<p style="font-size:${tiny?22:20}px;line-height:1.9">${esc(x)}</p>`).join('')}</div>
+    <h2>كلمات إنجليزية من القصة</h2>
+    <div style="display:flex;flex-direction:column;gap:8px">${v.en.map((x,i)=>`<button class="step" data-en="${i}" style="justify-content:space-between"><b class="en" style="font-size:20px">${esc(x[0])}</b><small>${esc(x[1])}</small></button>`).join('')}</div>
+    <h2>سؤال</h2><div class="card"><p style="font-size:19px">${esc(v.q[0])}</p><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${opts.map((o,i)=>`<button class="opt ${pick!==null&&o.ok?'ok':''} ${pick===i&&!o.ok?'no':''}" data-p="${i}">${esc(o.o)}</button>`).join('')}</div></div>
+    ${pick!==null?`<div class="card" style="border-color:var(--teal)"><b>العبرة:</b> ${esc(v.l)}</div><button class="btn b1" id="dn">${done?'رجوع':'خلصنا القصة'}</button>`:''}`;
+    $('#bk').onclick=back;
+    app.querySelectorAll('[data-en]').forEach(b=>b.onclick=()=>speakSeq([{t:v.en[+b.dataset.en][0],l:'en'}],tiny?.6:.75));
+    if(pick===null)app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{pick=+b.dataset.p;draw();fb(opts[pick].ok,app.querySelector(`[data-p="${pick}"]`))});
+    const dn=$('#dn');if(dn)dn.onclick=async()=>{if(!done){const p={extra:{...X(),vstory:true}};if(tiny)Object.assign(p,{reading_pages:Math.max(1,S.log.reading_pages||0),book:v.t});await saveLog(p);await addPts(tiny?3:4);toast('نجمة جديدة')}back()};
+  };
+  draw();
 }
 
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
