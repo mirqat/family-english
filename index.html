@@ -367,14 +367,34 @@ function vGrammar(){
 }
 
 async function vReading(){
-  const L=S.log;
-  const last=chk(await sb.from('daily_log').select('book').eq('child_id',S.child.id).not('book','is',null).order('day',{ascending:false}).limit(1));
-  app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>القراءة</h2>
-  <div><label for="bo">اسم الكتاب</label><input id="bo" value="${esc(L.book||(last[0]&&last[0].book)||'')}"></div>
-  <div><label for="pg">كم صفحة قرأت اليوم؟</label><input id="pg" type="number" inputmode="numeric" min="1" max="200" value="${L.reading_pages||''}"></div>
-  <button class="btn b1" id="sv">حفظ</button>`;
-  $('#bk').onclick=()=>go('home');
-  $('#sv').onclick=async()=>{const p=parseInt($('#pg').value,10);if(!p||p<1)return toast('اكتب عدد الصفحات');const first=!(L.reading_pages>0);await saveLog({reading_pages:p,book:$('#bo').value.trim()||null});if(first)await addPts(Math.min(p,20));toast('تم الحفظ');go('home')};
+  const L=S.log,c=S.child,LX=L.extra||{};
+  let books=chk(await sb.from('books').select('*').eq('child_id',c.id).order('created_at'));
+  let sel=LX.book_id||((books.find(b=>!b.done)||{}).id)||null,adding=!books.length;
+  const draw=()=>{
+    const act=books.filter(b=>!b.done),fin=books.filter(b=>b.done);
+    app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>القراءة</h2>
+    ${act.length?`<p class="mut">اختر الكتاب اللي قرأت منه اليوم</p><div style="display:flex;flex-direction:column;gap:8px">${act.map(b=>{const pc=b.pages?Math.min(100,Math.round(b.read/b.pages*100)):0;return `<button class="step ${b.id===sel?'done':''}" data-b="${b.id}" style="flex-direction:column;align-items:stretch;gap:6px"><div class="row"><b>${esc(b.title)}</b><small>${b.added_by==='child'?'من اختيارك':'من بابا'}</small></div><div class="bar"><i style="width:${pc}%"></i></div><small>${b.read} من ${b.pages||'?'} صفحة</small></button>`}).join('')}</div>`:'<p class="mut">ما عندك كتاب حاليًا. أضف كتابك، أو انتظر بابا يضيف لك.</p>'}
+    ${adding?`<div class="card" style="display:flex;flex-direction:column;gap:10px"><div><label for="nt">اسم الكتاب</label><input id="nt"></div><div><label for="np">عدد صفحاته</label><input id="np" type="number" inputmode="numeric" min="1" max="2000"></div><button class="btn b4" id="na">أضف الكتاب</button></div>`:'<button class="back" id="ad">+ أضف كتابًا من اختيارك</button>'}
+    ${sel?`<div><label for="pg">كم صفحة قرأت اليوم؟</label><input id="pg" type="number" inputmode="numeric" min="1" max="300" value="${LX.book_id===sel&&L.reading_pages||''}"></div>
+    <div><label for="sm">لخّص قراءة اليوم في جملة بأسلوبك</label><textarea id="sm" style="min-height:80px">${esc(LX.sum||'')}</textarea></div>
+    <div><label for="bn">وش استفدت اليوم؟</label><textarea id="bn" style="min-height:80px">${esc(LX.ben||'')}</textarea></div>
+    <button class="btn b1" id="sv">حفظ</button>`:''}
+    ${fin.length?`<h2>كتب خلّصتها</h2><div class="badges">${fin.map(b=>`<span>${esc(b.title)}</span>`).join('')}</div>`:''}`;
+    $('#bk').onclick=()=>go('home');
+    app.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{sel=x.dataset.b;draw()});
+    const ad=$('#ad');if(ad)ad.onclick=()=>{adding=true;draw()};
+    const na=$('#na');if(na)na.onclick=async()=>{const t=$('#nt').value.trim(),n=parseInt($('#np').value,10);if(!t)return toast('اكتب اسم الكتاب');if(!n||n<1)return toast('اكتب عدد الصفحات');
+      const r=chk(await sb.from('books').insert({child_id:c.id,title:t,pages:n,added_by:'child'}).select());books.push(r[0]);sel=r[0].id;adding=false;toast('أضفنا الكتاب');draw()};
+    const sv=$('#sv');if(sv)sv.onclick=async()=>{const p=parseInt($('#pg').value,10),sm=$('#sm').value.trim(),bn=$('#bn').value.trim();
+      if(!p||p<1)return toast('اكتب عدد الصفحات');if(sm.length<8)return toast('اكتب ملخص قراءتك في جملة');if(bn.length<5)return toast('اكتب وش استفدت');
+      const b=books.find(x=>x.id===sel);const prev=LX.book_id===sel?(L.reading_pages||0):0;
+      if(LX.book_id&&LX.book_id!==sel){const o=books.find(x=>x.id===LX.book_id);if(o){o.read=Math.max(0,o.read-(L.reading_pages||0));chk(await sb.from('books').update({read:o.read,done:o.pages?o.read>=o.pages:false}).eq('id',o.id))}}
+      b.read=Math.max(0,b.read-prev+p);const fin=b.pages&&b.read>=b.pages&&!b.done;if(fin)b.done=true;
+      chk(await sb.from('books').update({read:b.read,done:b.done}).eq('id',b.id));
+      const first=!(L.reading_pages>0);await saveLog({reading_pages:p,book:b.title,extra:{...X(),book_id:b.id,sum:sm,ben:bn}});
+      if(first)await addPts(Math.min(p,20));if(fin){await addPts(20);fb(true);toast('مبروك! خلّصت الكتاب')}else toast('تم الحفظ');go('home')};
+  };
+  draw();
 }
 
 async function vPuzzle(){
@@ -514,6 +534,7 @@ async function vParent(){
   const ids=S.children.map(c=>c.id);
   const wp=chk(await sb.from('word_progress').select('child_id,word,box,seen,correct,created_on').in('child_id',ids)).filter(x=>!x.word.startsWith('letter:'));
   const setg=chk(await sb.from('settings').select('owner,extra').maybeSingle());
+  const books=chk(await sb.from('books').select('*').in('child_id',ids).order('created_at'));
   const since=addDays(today(),-6);
   const logs=chk(await sb.from('daily_log').select('*').in('child_id',ids).gte('day',since));
   const pend=chk(await sb.from('daily_log').select('*').in('child_id',ids).eq('sentence_status','pending').order('day',{ascending:false}));
@@ -527,6 +548,11 @@ async function vParent(){
   app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>لوحة الأب</h1>
   <div class="card"><table><tr><td class="mut">الابن</td><td class="mut">كلمات ثابتة</td><td class="mut">التذكر</td><td class="mut">التزام 7 أيام</td><td class="mut">نقاط</td></tr>${rows}</table>
   <p class="mut" style="margin-top:8px">الكلمة الثابتة: نجح فيها 3 مراجعات متتالية. اليوم الملتزم: 3 مهام أو أكثر.</p></div>
+  <h2>الكتب والقراءة</h2>
+  ${S.children.filter(c=>c.kind!=='tiny').map(c=>{const bs=books.filter(b=>b.child_id===c.id);const lg=logs.filter(x=>x.child_id===c.id&&x.extra&&x.extra.sum).sort((a,b)=>b.day<a.day?-1:1);
+    return `<div class="card"><b>${esc(c.name)}</b>${bs.length?bs.map(b=>`<div class="row" style="margin-top:8px"><span>${esc(b.title)} ${b.done?'(خلّصه)':''}<small class="mut"> ${b.added_by==='child'?'· اختاره هو':''}</small></span><span><small>${b.read}/${b.pages||'?'}</small> <button class="back" data-delb="${b.id}" style="color:var(--bad)">حذف</button></span></div>`).join(''):'<p class="mut">ما عنده كتب</p>'}
+    ${lg.length?lg.map(x=>`<p style="margin-top:8px;font-size:14px"><b>${x.day.slice(5)} · ${esc(x.book||'')} · ${x.reading_pages} ص</b><br>الملخص: ${esc(x.extra.sum)}<br>استفاد: ${esc(x.extra.ben||'')}</p>`).join(''):''}</div>`}).join('')}
+  <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>أضف كتابًا</b><div><label for="bc">لمين؟</label><select id="bc" style="width:100%;min-height:48px;font:inherit;border-radius:12px;border:1px solid #D5D8E4;padding:0 10px">${S.children.filter(c=>c.kind!=='tiny').map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div><label for="bt">اسم الكتاب</label><input id="bt"></div><div><label for="bp">عدد الصفحات</label><input id="bp" type="number" inputmode="numeric" min="1" max="2000"></div><button class="btn b4" id="bad">أضف</button></div>
   <h2>تقرير الأسبوع</h2>
   ${S.children.filter(c=>c.kind!=='tiny').map(c=>{const w=wp.filter(x=>x.child_id===c.id);const nw=w.filter(x=>x.created_on>=since).length;
     const hard=w.filter(x=>x.seen>=3&&x.correct/x.seen<.6).sort((a,b)=>a.correct/a.seen-b.correct/b.seen).slice(0,5).map(x=>x.word);
@@ -545,6 +571,8 @@ async function vParent(){
   ${S.children.filter(c=>c.kind!=='tiny').map(c=>`<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>${esc(c.name)}</b><div><label for="dn-${c.id}">كلمات جديدة في اليوم (الآن ${quota(c)})</label><input id="dn-${c.id}" type="number" min="1" max="15" value="${c.daily_new||''}" placeholder="تلقائي"></div><div><label for="cw-${c.id}">كلمات المنهج</label><textarea id="cw-${c.id}" dir="ltr">${esc(c.custom_words||'')}</textarea></div><button class="btn b2" data-cfg="${c.id}">حفظ</button></div>`).join('')}
   <h2>إعادة تعيين رمز ابن</h2><div class="grid2">${S.children.filter(c=>c.kind!=='tiny').map(c=>`<button class="btn b3" data-pin="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
   $('#bk').onclick=()=>go('kids');
+  $('#bad').onclick=async()=>{const t=$('#bt').value.trim(),n=parseInt($('#bp').value,10);if(!t)return toast('اكتب اسم الكتاب');if(!n||n<1)return toast('اكتب عدد الصفحات');chk(await sb.from('books').insert({child_id:$('#bc').value,title:t,pages:n,added_by:'parent'}).select());toast('أضفنا الكتاب');go('parent')};
+  app.querySelectorAll('[data-delb]').forEach(b=>b.onclick=async()=>{if(!confirm('تحذف الكتاب؟'))return;chk(await sb.from('books').delete().eq('id',b.dataset.delb));go('parent')});
   $('#rws').onclick=async()=>{const uid=(await sb.auth.getUser()).data.user.id;const ex={...((setg&&setg.extra)||{}),reward:$('#rw').value.trim()};chk(await sb.from('settings').upsert({owner:uid,extra:ex}).select());toast('تم حفظ الجائزة')};
   app.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{chk(await sb.from('daily_log').update({sentence_status:'ok'}).eq('id',b.dataset.ok));const c=S.children.find(x=>x.id===b.dataset.c);chk(await sb.from('children').update({points:(c.points||0)+5}).eq('id',c.id));toast('اعتُمدت، +5 نقاط له');go('parent')});
   app.querySelectorAll('[data-fix]').forEach(b=>b.onclick=async()=>{chk(await sb.from('daily_log').update({sentence_status:'fix'}).eq('id',b.dataset.fix));toast('بيشوف طلب التعديل');go('parent')});
