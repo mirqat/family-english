@@ -62,6 +62,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 .badges{display:flex;flex-wrap:wrap;gap:8px}.badges span{background:var(--or2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}.badges span.off{background:#EFEDE8;color:#9A9CAB}
 .extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.extra .step{flex-direction:column;align-items:flex-start;justify-content:center;min-height:86px}
 .offline{background:var(--bad);color:#fff;border-radius:12px;padding:8px 12px;font-size:14px;text-align:center}
+.sheet{background:#fff;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;color:#1F2340}
+.shead{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--teal);padding-bottom:8px}
+.sbox{border:1px solid #D5D8E4;border-radius:10px;padding:10px;font-size:14px;break-inside:avoid}
+.st{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}.st th,.st td{border:1px solid #BFC3D1;padding:4px;text-align:center}
+.wline{border-bottom:1px solid #999;height:26px}.trace{color:transparent;-webkit-text-stroke:2px #8A8FA8;font-family:Arial,sans-serif;font-weight:700;line-height:1}
+.trline{font-family:Arial,sans-serif;font-size:34px;color:#D0D3DE;letter-spacing:6px;direction:ltr;text-align:left}.sgrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+@media print{@page{size:A4;margin:10mm}html,body{background:#fff!important}#app{max-width:none!important;padding:0!important}.noprint,.toast{display:none!important}.sheet{padding:0;border-radius:0}}
 @media (prefers-reduced-motion:reduce){.pop,.shake{animation:none}}td{padding:8px 4px;border-bottom:1px solid var(--line)}
 </style>
 </head>
@@ -188,6 +195,7 @@ async function render(){
   if(v==='brain')return vBrain();
   if(v==='story')return vStory();
   if(v==='vstory')return vVS();
+  if(v==='sheet')return vSheet();
 }
 
 function vAuth(){
@@ -213,7 +221,7 @@ async function vKids(){
   $('#par').onclick=async()=>{const s=chk(await sb.from('settings').select('*').maybeSingle());S.settings=s;go('pin',{who:'parent',mode:s&&s.parent_pin_hash?'enter':'set'})};
   $('#out').onclick=()=>sb.auth.signOut();
 }
-async function openKid(){await loadLog();go(S.child.kind==='tiny'?'tiny':'home')}
+async function openKid(){await loadLog();startTimer(S.child);go(S.child.kind==='tiny'?'tiny':'home')}
 
 function vPin(){
   const a=S.arg;let code='',first=null;
@@ -268,7 +276,7 @@ async function vHome(){
   const ext=[['play','race','سباق المعنى',XL.g1!==undefined?`أفضل نتيجة ${XL.g1}`:'اختر المعنى بسرعة',XL.g1!==undefined],['play','spell','اسمع واكتب',XL.g2!==undefined?`أفضل نتيجة ${XL.g2}`:'اسمع الكلمة واكتبها',XL.g2!==undefined],['brain','','لغز المخ',XL.brain?(XL.brainOk?'حليته صح':'تم'):'لغز جديد اليوم',XL.brain],['story','','قصة اليوم',XL.story?'تم':'اقرأ واسمع وجاوب',XL.story]];
   if(lvl(c)==='small')ext.push(['vstory','','قصة القيم',XL.vstory?'تم':vsToday().th,XL.vstory]);
   const extraN=ext.filter(e=>e[4]).length;const pct=Math.round((doneN+extraN)/(6+ext.length)*100);
-  app.innerHTML=`${navigator.onLine?'':'<div class="offline">بدون إنترنت. التقدّم ما ينحفظ لين يرجع</div>'}<div class="row"><button class="btn b3" id="chg" style="min-height:44px;width:auto;padding:0 16px;font-size:15px">غيّر رمزي</button><button class="btn b2" id="out2" style="min-height:44px;width:auto;padding:0 20px;font-size:15px">خروج</button></div><div class="row"><div><span class="mut">مرحبًا</span><h1>${esc(c.name)}</h1></div><span class="chip">${st} ${st===1?'يوم':'أيام'} متتالية${stt.fr?` · حماية ${stt.fr}`:''}</span></div>
+  app.innerHTML=`${navigator.onLine?'':'<div class="offline">بدون إنترنت. التقدّم ما ينحفظ لين يرجع</div>'}<div class="row"><button class="btn b3" id="chg" style="min-height:44px;width:auto;padding:0 16px;font-size:15px">غيّر رمزي</button><button class="btn b2" id="out2" style="min-height:44px;width:auto;padding:0 20px;font-size:15px">خروج</button></div><div class="row"><div><span class="mut">مرحبًا</span><h1>${esc(c.name)}</h1></div><span class="chip">${st} ${st===1?'يوم':'أيام'} متتالية${stt.fr?` · حماية ${stt.fr}`:''}</span></div><p class="mut" id="tl" style="text-align:left">${timeLeftTxt(c)}</p>
   <div class="goal"><div class="row"><span>هدف اليوم: 15 دقيقة</span><b style="font-size:20px">${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><small>${doneN} من 6 درجات · ${extraN} من ${ext.length} ألعاب وألغاز</small></div>
   <div class="row"><span class="mut">اصعد درجة درجة، من تحت لفوق</span><span class="mut">${c.points||0} نقطة</span></div>
   <div class="ladder">${steps.map((s,i)=>`<button class="step ${s[3]?'done':(firstOpen&&s[0]===firstOpen[0]?'now':'')}" data-s="${s[0]}" style="margin-inline-start:${(5-i)*18}px"><span><b>${esc(s[1])}</b><small>${esc(s[2])}</small></span>${s[3]?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>
@@ -546,6 +554,7 @@ async function vParent(){
   const lama=S.children.find(c=>c.kind==='tiny');
   const lamaL=lama?chk(await sb.from('word_progress').select('word,correct').eq('child_id',lama.id).like('word','letter:%')).filter(x=>x.correct>=3).map(x=>x.word.slice(7)).sort():[];
   app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>لوحة الأب</h1>
+  <div class="card"><b>ورقة الأسبوع للطباعة</b><div class="grid2" style="margin-top:8px">${S.children.map(c=>`<button class="btn b3" data-sh="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
   <div class="card"><table><tr><td class="mut">الابن</td><td class="mut">كلمات ثابتة</td><td class="mut">التذكر</td><td class="mut">التزام 7 أيام</td><td class="mut">نقاط</td></tr>${rows}</table>
   <p class="mut" style="margin-top:8px">الكلمة الثابتة: نجح فيها 3 مراجعات متتالية. اليوم الملتزم: 3 مهام أو أكثر.</p></div>
   <h2>الكتب والقراءة</h2>
@@ -571,6 +580,7 @@ async function vParent(){
   ${S.children.filter(c=>c.kind!=='tiny').map(c=>`<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>${esc(c.name)}</b><div><label for="dn-${c.id}">كلمات جديدة في اليوم (الآن ${quota(c)})</label><input id="dn-${c.id}" type="number" min="1" max="15" value="${c.daily_new||''}" placeholder="تلقائي"></div><div><label for="cw-${c.id}">كلمات المنهج</label><textarea id="cw-${c.id}" dir="ltr">${esc(c.custom_words||'')}</textarea></div><button class="btn b2" data-cfg="${c.id}">حفظ</button></div>`).join('')}
   <h2>إعادة تعيين رمز ابن</h2><div class="grid2">${S.children.filter(c=>c.kind!=='tiny').map(c=>`<button class="btn b3" data-pin="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
   $('#bk').onclick=()=>go('kids');
+  app.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>go('sheet',b.dataset.sh));
   $('#bad').onclick=async()=>{const t=$('#bt').value.trim(),n=parseInt($('#bp').value,10);if(!t)return toast('اكتب اسم الكتاب');if(!n||n<1)return toast('اكتب عدد الصفحات');chk(await sb.from('books').insert({child_id:$('#bc').value,title:t,pages:n,added_by:'parent'}).select());toast('أضفنا الكتاب');go('parent')};
   app.querySelectorAll('[data-delb]').forEach(b=>b.onclick=async()=>{if(!confirm('تحذف الكتاب؟'))return;chk(await sb.from('books').delete().eq('id',b.dataset.delb));go('parent')});
   $('#rws').onclick=async()=>{const uid=(await sb.auth.getUser()).data.user.id;const ex={...((setg&&setg.extra)||{}),reward:$('#rw').value.trim()};chk(await sb.from('settings').upsert({owner:uid,extra:ex}).select());toast('تم حفظ الجائزة')};
@@ -831,6 +841,69 @@ function vVS(){
     const dn=$('#dn');if(dn)dn.onclick=async()=>{if(!done){const p={extra:{...X(),vstory:true}};if(tiny)Object.assign(p,{reading_pages:Math.max(1,S.log.reading_pages||0),book:v.t});await saveLog(p);await addPts(tiny?3:4);toast('نجمة جديدة')}back()};
   };
   draw();
+}
+
+// ---- Daily phone timer (soft) ----
+const LIM={teen:30,kid:30,small:20};let TMR=null;
+function startTimer(c){
+  clearInterval(TMR);if(!c||c.kind==='tiny')return;
+  const k='t:'+c.id+':'+today(),lim=LIM[c.kind]*60;
+  TMR=setInterval(()=>{
+    if(document.hidden||!S.child||S.child.id!==c.id)return;
+    let s=0;try{s=+(localStorage.getItem(k)||0)+15;localStorage.setItem(k,s)}catch(e){return}
+    const tl=$('#tl');if(tl)tl.textContent=timeLeftTxt(c);
+    let warned=false;try{warned=!!sessionStorage.getItem('w'+k)}catch(e){}
+    if(s>=lim&&!warned){try{sessionStorage.setItem('w'+k,1)}catch(e){}timeUp(c)}
+  },15000);
+}
+function timeLeftTxt(c){let s=0;try{s=+(localStorage.getItem('t:'+c.id+':'+today())||0)}catch(e){}const m=Math.ceil((LIM[c.kind]*60-s)/60);return m>0?`باقي ${m} دقيقة`:'خلص وقت الجوال'}
+function timeUp(c){
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;background:rgba(31,35,64,.55);display:flex;align-items:center;justify-content:center;z-index:99;padding:24px';
+  d.innerHTML=`<div class="card pop" style="max-width:360px;text-align:center;display:flex;flex-direction:column;gap:12px"><h2>خلص وقتك اليوم يا ${esc(c.name)}</h2><p>كمّل على ورقتك الأسبوعية. إذا عندك لعبة بادئ فيها، كمّلها.</p><button class="btn b1">تمام</button></div>`;
+  d.querySelector('button').onclick=()=>d.remove();document.body.appendChild(d);fb(true);
+}
+
+// ---- Weekly printable sheet ----
+function sheetWeek(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-d.getDay()+(d.getDay()>=4?7:0));const wk=Math.max(0,Math.floor((d.getTime()-Date.UTC(2026,11,13))/(7*864e5)));return {sun:d,wk}}
+const fmtD=d=>d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long'});
+const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+async function vSheet(){
+  const c=S.children.find(x=>x.id===S.arg);if(!c)return go('parent');
+  const st=chk(await sb.from('settings').select('owner,extra').maybeSingle());const ex=(st&&st.extra)||{};
+  const habit=((ex.habits||{})[c.id])||(c.kind==='tiny'?'نظّفت أسناني قبل النوم':'صليت الصلاة في وقتها');
+  const {sun,wk}=sheetWeek();const thu=new Date(sun);thu.setDate(thu.getDate()+6);
+  const lv=lvl(c),dn0=Math.floor(sun.getTime()/864e5);
+  let body='';
+  if(c.kind==='tiny'){
+    const i=(wk*2)%26,ls=[ABC[i],ABC[i+1]];
+    body=ls.map(k=>`<div class="sbox"><div class="row"><span class="trace" style="font-size:84px">${k}</span><span class="trace" style="font-size:84px">${k.toLowerCase()}</span></div>
+      <div class="trline">${(k+' '+k.toLowerCase()+'  ').repeat(4)}</div>
+      <div class="sgrid3">${LW[k].map(x=>`<div style="text-align:center"><div style="font-size:34px">${x[2]}</div><div class="trace" style="font-size:26px">${esc(x[0])}</div><small>${esc(x[1])}</small></div>`).join('')}</div></div>`).join('')+
+      `<div class="sbox"><b>قصص القيم هذا الأسبوع (يقرؤها بابا أو ماما)</b><ol>${[0,1,2,3,4,5,6].map(j=>`<li>${DAYS[j]}: ${esc(VS[(dn0+j)%VS.length].t)}</li>`).join('')}</ol></div>`;
+  }else{
+    const have=new Set(chk(await sb.from('word_progress').select('word').eq('child_id',c.id)).map(x=>x.word));
+    const N=lv==='small'?8:10;const ws=wordList(c).filter(x=>!have.has(x.w)).slice(0,N).map(x=>info(c,x.w));
+    const r=G[lv][wk%G[lv].length];const B=BR[lv];const bz=[B[(dn0+c.sort*7)%B.length],B[(dn0+1+c.sort*7)%B.length]];
+    const mins=lv==='small'?[20,15]:[30,20];
+    body=`<div class="sbox"><b>روتينك اليومي:</b> جوال (مرقاة) ${mins[0]} دقيقة، ثم هذه الورقة ${mins[1]} دقيقة.</div>
+    <div class="sbox"><b>كلمات الأسبوع</b><table class="st"><tr><th>#</th><th>الكلمة</th><th>المعنى</th><th>اكتبها 3 مرات</th></tr>${ws.map((x,j)=>`<tr><td>${j+1}</td><td class="en">${x.e?x.e+' ':''}${esc(x.w)}</td><td>${esc(x.m)}</td><td style="width:45%"></td></tr>`).join('')}</table></div>
+    <div class="sbox"><b>قاعدة الأسبوع: <span class="en">${esc(r.t)}</span></b><p>${esc(r.ar)}</p><p class="en" style="direction:ltr;text-align:left">${esc(r.ex)}</p>
+      <ol class="en" style="direction:ltr;text-align:left">${r.q.map(q=>`<li>${esc(q[0])} &nbsp; (${q[1].map(esc).join(' / ')})</li>`).join('')}</ol>
+      <p>اكتب جملتين من عندك على القاعدة:</p><div class="wline"></div><div class="wline"></div></div>
+    <div class="sbox"><b>جدول القراءة</b><table class="st"><tr><th>اليوم</th><th>الكتاب</th><th>الصفحات</th><th>ملخص قراءتي في جملة</th><th>وش استفدت</th></tr>${DAYS.slice(0,5).map(d=>`<tr style="height:46px"><td>${d}</td><td></td><td></td><td style="width:32%"></td><td style="width:25%"></td></tr>`).join('')}</table></div>
+    <div class="sbox"><b>ألغاز الأسبوع</b>${bz.map((b,j)=>`<p style="margin-top:6px" class="${/[a-z]{3}/i.test(b[0])?'en':''}">${j+1}. ${esc(b[0])}<br><small>${b[1].map(esc).join(' / ')}</small></p><p>إجابتي: ............</p>`).join('')}</div>`;
+  }
+  const hab=`<div class="sbox"><b>عادة الأسبوع: ${esc(habit)}</b><table class="st"><tr>${DAYS.map(d=>`<th>${d}</th>`).join('')}</tr><tr style="height:40px">${DAYS.map(()=>'<td></td>').join('')}</tr></table></div>
+  <div class="sbox"><b>توقيع ولي الأمر</b><table class="st"><tr>${DAYS.slice(0,5).map(d=>`<th>${d}</th>`).join('')}</tr><tr style="height:40px">${DAYS.slice(0,5).map(()=>'<td></td>').join('')}</tr></table></div>`;
+  app.innerHTML=`<div class="noprint" style="display:flex;flex-direction:column;gap:10px"><button class="back" id="bk">رجوع</button>
+    <div><label for="hb">عادة الأسبوع لـ${esc(c.name)}</label><input id="hb" value="${esc(habit)}"></div>
+    <div class="grid2"><button class="btn b3" id="hs">حفظ العادة</button><button class="btn b1" id="pr">اطبع</button></div>
+    <p class="mut">إذا ما اشتغل زر الطباعة من التطبيق المثبّت، افتح مرقاة من Safari أو Chrome واطبع من هناك.</p></div>
+    <div class="sheet"><div class="shead"><div><b>مرقاة · ورقة الأسبوع</b><br><span class="mut">${fmtD(sun)} إلى ${fmtD(thu)}</span></div><h1>${esc(c.name)}</h1></div>${body}${hab}</div>`;
+  $('#bk').onclick=()=>go('parent');
+  $('#pr').onclick=()=>{try{window.print()}catch(e){toast('اطبع من المتصفح')}};
+  $('#hs').onclick=async()=>{const uid=(await sb.auth.getUser()).data.user.id;const h={...(ex.habits||{}),[c.id]:$('#hb').value.trim()};chk(await sb.from('settings').upsert({owner:uid,extra:{...ex,habits:h}}).select());toast('تم حفظ العادة');go('sheet',c.id)};
 }
 
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
