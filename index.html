@@ -292,10 +292,10 @@ async function vReview(){
     }
     const w=due[i];const I=info(c,w.word);
     app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>مراجعة</h2><span class="chip">${i+1} من ${due.length}</span></div>
-    <div class="flash">${I.e?`<div style="font-size:72px;line-height:1">${I.e}</div>`:''}<span class="mut">ماذا تعني؟</span><p class="big en">${esc(w.word)}</p><div class="grid2" style="width:100%"><button class="btn b3" id="sp">اسمع النطق</button><button class="btn b3" id="mic">انطقها بصوتك</button></div>
+    <div class="flash">${I.e?`<div style="font-size:72px;line-height:1">${I.e}</div>`:''}<span class="mut">ماذا تعني؟</span><p class="big en">${esc(w.word)}</p><button class="btn b3" id="sp">اسمع النطق</button>
     ${flip?`<p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(I.m)}</p>${I.ex?`<p class="en mut">${esc(I.ex)}</p>`:''}`:`<button class="btn b2" id="fl">اقلب البطاقة</button>`}</div>
     ${flip?`<div class="grid3"><button class="btn b3" data-r="0" style="color:var(--bad)">نسيتها</button><button class="btn b3" data-r="1">صعبة</button><button class="btn b4" data-r="2">عرفتها</button></div>`:''}`;
-    $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(w.word);$('#mic').onclick=e=>listenWord(w.word,e.currentTarget);
+    $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(w.word);
     if(!flip)$('#fl').onclick=()=>{flip=true;draw()};
     app.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{
       const r=+b.dataset.r;let box=w.box;
@@ -319,10 +319,10 @@ async function vNew(){
     if(!w){app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>خلصت كل كلمات مستواك</h1><p class="mut">بلّغ أبوك يضيف كلمات المنهج.</p>`;$('#bk').onclick=()=>go('home');return}
     const I=info(c,w.w);
     app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>كلمات اليوم</h2><span class="chip">${lt.length+1} من ${q}</span></div>
-    <div class="flash">${I.e?`<div style="font-size:80px;line-height:1">${I.e}</div>`:''}<p class="big en">${esc(w.w)}</p><p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(I.m)}</p>${I.ex?`<p class="en mut" style="font-size:17px">${esc(I.ex)}</p>`:''}<div class="grid2" style="width:100%"><button class="btn b3" id="sp">اسمع النطق</button><button class="btn b3" id="mic">انطقها بصوتك</button></div></div>
+    <div class="flash">${I.e?`<div style="font-size:80px;line-height:1">${I.e}</div>`:''}<p class="big en">${esc(w.w)}</p><p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(I.m)}</p>${I.ex?`<p class="en mut" style="font-size:17px">${esc(I.ex)}</p>`:''}<button class="btn b3" id="sp">اسمع النطق</button></div>
     <div class="grid2"><button class="btn b3" id="kn">أعرفها</button><button class="btn b1" id="ok">تعلّمتها</button></div>`;
     $('#bk').onclick=()=>go('home');
-    $('#sp').onclick=()=>speakSeq([{t:w.w,l:'en'},I.ex?{t:I.ex,l:'en'}:null]);$('#mic').onclick=e=>listenWord(w.w,e.currentTarget);
+    $('#sp').onclick=()=>speakSeq([{t:w.w,l:'en'},I.ex?{t:I.ex,l:'en'}:null]);
     $('#kn').onclick=async()=>{chk(await sb.from('word_progress').upsert({child_id:c.id,word:w.w,box:3,due:addDays(today(),7)},{onConflict:'child_id,word'}));toast('تمام، بنراجعها بعد أسبوع');go('new')};
     $('#ok').onclick=async()=>{chk(await sb.from('word_progress').upsert({child_id:c.id,word:w.w,box:0,due:addDays(today(),1)},{onConflict:'child_id,word'}));await addPts(2);go('new')};
     return;
@@ -528,9 +528,9 @@ async function vParent(){
     const hard=w.filter(x=>x.seen>=3&&x.correct/x.seen<.6).sort((a,b)=>a.correct/a.seen-b.correct/b.seen).slice(0,5).map(x=>x.word);
     const lg=logs.filter(x=>x.child_id===c.id);const act=lg.filter(x=>x.words_done||x.grammar||x.puzzle||x.reading_pages>0||x.new_word||(x.extra&&(x.extra.games||x.brain||x.story))).length;
     const gm=lg.reduce((a,x)=>a+((x.extra&&x.extra.games)||0),0);const br=lg.filter(x=>x.extra&&x.extra.brainOk).length;const sp=lg.reduce((a,x)=>a+((x.extra&&x.extra.speak)||0),0);
-    const tip=act<4?'ركّز على الاستمرار اليومي، ولو 10 دقائق.':hard.length>=3?'راجع معه الكلمات الصعبة بصوت عالٍ، وخله يستخدمها في جملة.':sp<3?'شجّعه يستخدم زر "انطقها بصوتك" في الكلمات.':'مستواه ممتاز. زد كلماته اليومية كلمة وحدة.';
+    const tip=act<4?'ركّز على الاستمرار اليومي، ولو 10 دقائق.':hard.length>=3?'راجع معه الكلمات الصعبة بصوت عالٍ، وخله يستخدمها في جملة.':'مستواه ممتاز. زد كلماته اليومية كلمة وحدة.';
     return `<div class="card"><div class="row"><b>${esc(c.name)}</b><span class="chip">${act} من 7 أيام</span></div>
-    <p style="margin-top:6px">كلمات جديدة: ${nw} · ألعاب: ${gm} · ألغاز مخ صح: ${br} · نطق صحيح: ${sp}</p>
+    <p style="margin-top:6px">كلمات جديدة: ${nw} · ألعاب: ${gm} · ألغاز مخ صح: ${br}</p>
     ${hard.length?`<p class="mut">يتعثر في: <span class="en">${hard.map(esc).join(', ')}</span></p>`:''}<p style="color:var(--teal);font-weight:600">${tip}</p></div>`}).join('')}
   <h2>جائزة تحدّي الأسبوع</h2><div class="card" style="display:flex;flex-direction:column;gap:10px"><div><label for="rw">الجائزة اللي تظهر لهم</label><input id="rw" value="${esc((setg&&setg.extra&&setg.extra.reward)||'')}" placeholder="مثال: يختار عشاء الجمعة"></div><button class="btn b4" id="rws">حفظ الجائزة</button></div>
   <h2>جمل تنتظر مراجعتك (${pend.length})</h2>
