@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B7A70">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مرقاة">
 <title>مرقاة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -49,7 +53,16 @@ label{font-size:14px;font-weight:600;display:block;margin-bottom:6px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:9;max-width:90vw}
 .tiles{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;direction:ltr}
 .tiles span{width:44px;height:52px;border-radius:10px;background:var(--or2);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700}
-table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 4px;border-bottom:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal);border-radius:6px;transition:width .2s}
+.goal{background:var(--teal);color:#fff;border-radius:18px;padding:14px 18px;display:flex;flex-direction:column;gap:8px}.goal .bar{background:rgba(255,255,255,.3)}.goal .bar i{background:var(--or)}
+.pop{animation:pop .35s ease}.shake{animation:shake .4s ease}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.badges{display:flex;flex-wrap:wrap;gap:8px}.badges span{background:var(--or2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}.badges span.off{background:#EFEDE8;color:#9A9CAB}
+.extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.extra .step{flex-direction:column;align-items:flex-start;justify-content:center;min-height:86px}
+.offline{background:var(--bad);color:#fff;border-radius:12px;padding:8px 12px;font-size:14px;text-align:center}
+@media (prefers-reduced-motion:reduce){.pop,.shake{animation:none}}td{padding:8px 4px;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -139,13 +152,21 @@ async function saveLog(p){
   const row={...S.log};delete row.id;
   S.log=chk(await sb.from('daily_log').upsert(row,{onConflict:'child_id,day'}).select().single());
 }
-async function addPts(n){const c=S.child;c.points=(c.points||0)+n;chk(await sb.from('children').update({points:c.points}).eq('id',c.id))}
+async function addPts(n){const c=S.child;c.points=(c.points||0)+n;chk(await sb.from('children').update({points:c.points}).eq('id',c.id));if(S.log&&S.log.child_id===c.id){try{await saveLog({extra:{...(S.log.extra||{}),pts:((S.log.extra||{}).pts||0)+n}})}catch(e){}}}
 async function dueWords(){return chk(await sb.from('word_progress').select('*').eq('child_id',S.child.id).lte('due',today()).order('due').limit(20))}
 async function streak(){
-  const L=chk(await sb.from('daily_log').select('*').eq('child_id',S.child.id).order('day',{ascending:false}).limit(60));
-  const done=new Set(L.filter(x=>x.words_done||x.grammar||x.homework||x.puzzle||x.reading_pages>0||x.new_word).map(x=>x.day));
-  let d=today(),n=0;if(!done.has(d))d=addDays(d,-1);
-  while(done.has(d)){n++;d=addDays(d,-1)}return n;
+  const c=S.child,ex=c.extra||{};
+  const L=chk(await sb.from('daily_log').select('*').eq('child_id',c.id).order('day',{ascending:false}).limit(90));
+  const done=new Set(L.filter(x=>x.words_done||x.grammar||x.homework||x.puzzle||x.reading_pages>0||x.new_word||(x.extra&&(x.extra.games||x.brain||x.story))).map(x=>x.day));
+  const frozen=new Set(ex.frozen||[]);let fr=ex.freezes||0;
+  const y=addDays(today(),-1),y2=addDays(y,-1);
+  if(!done.has(y)&&!frozen.has(y)&&fr>0&&(done.has(y2)||frozen.has(y2))){fr--;frozen.add(y);await saveKidX({freezes:fr,frozen:[...frozen].slice(-20)});toast('استخدمنا حماية السلسلة عن أمس')}
+  const ok=d=>done.has(d)||frozen.has(d);
+  let d=today(),n=0;if(!ok(d))d=addDays(d,-1);
+  while(ok(d)){n++;d=addDays(d,-1)}
+  if(n>0&&n%7===0&&String(ex.earned)!==String(n)&&fr<2){fr++;await saveKidX({freezes:fr,earned:n});toast('كسبت حماية سلسلة جديدة')}
+  const sum=k=>L.reduce((a,x)=>a+((x.extra&&x.extra[k])?(typeof x.extra[k]==='number'?x.extra[k]:1):0),0);
+  return {n,fr,games:sum('games'),brains:sum('brain'),stories:sum('story')};
 }
 
 function go(v,arg){S.v=v;S.arg=arg;render().catch(e=>console.error(e))}
@@ -163,6 +184,9 @@ async function render(){
   if(v==='tiny')return vTiny();
   if(v==='game')return vGame();
   if(v==='parent')return vParent();
+  if(v==='play')return vPlay();
+  if(v==='brain')return vBrain();
+  if(v==='story')return vStory();
 }
 
 function vAuth(){
@@ -176,9 +200,14 @@ function vAuth(){
 }
 const $=s=>app.querySelector(s);
 
-function vKids(){
+async function vKids(){
+  let ch='';
+  try{const boys=S.children.filter(c=>c.kind!=='tiny');const lg=chk(await sb.from('daily_log').select('child_id,extra').in('child_id',boys.map(c=>c.id)).gte('day',weekStart()));
+    const st=chk(await sb.from('settings').select('extra').maybeSingle());const reward=st&&st.extra&&st.extra.reward;
+    const rk=boys.map(c=>({c,p:lg.filter(x=>x.child_id===c.id).reduce((a,x)=>a+((x.extra&&x.extra.pts)||0),0)})).sort((a,b)=>b.p-a.p);
+    ch=`<div class="card"><div class="row"><b>تحدّي الأسبوع</b><span class="mut">يبدأ الأحد</span></div>${rk.map((r,i)=>`<div class="row" style="margin-top:8px"><span>${i+1}. ${esc(r.c.name)}</span><b>${r.p} نقطة</b></div>`).join('')}${reward?`<p class="mut" style="margin-top:8px">جائزة الأول: ${esc(reward)}</p>`:''}</div>`}catch(e){}
   app.innerHTML=`<h1>مين يتعلم الحين؟</h1><div class="grid2">${S.children.map((c,i)=>`<button class="kid" data-i="${i}" style="background:${TILE[i%4]}">${esc(c.name)}<div style="font-size:14px;font-weight:500">${c.points||0} نقطة</div></button>`).join('')}</div>
-  <button class="btn b2" id="par">لوحة الأب</button><button class="back" id="out">تسجيل خروج من الجهاز</button>`;
+  ${ch}<button class="btn b2" id="par">لوحة الأب</button><button class="back" id="out">تسجيل خروج من الجهاز</button>`;
   app.querySelectorAll('.kid').forEach(b=>b.onclick=()=>{S.child=S.children[+b.dataset.i];if(S.child.kind==='tiny')return openKid();go('pin',{who:'child',mode:S.child.pin_hash?'enter':'set'})});
   $('#par').onclick=async()=>{const s=chk(await sb.from('settings').select('*').maybeSingle());S.settings=s;go('pin',{who:'parent',mode:s&&s.parent_pin_hash?'enter':'set'})};
   $('#out').onclick=()=>sb.auth.signOut();
@@ -194,13 +223,20 @@ function vPin(){
   $('#bk').onclick=()=>go('kids');
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));};
   const salt=()=>a.who==='parent'?'parent':S.child.id;
+  const tgt=()=>a.who==='parent'?S.settings:S.child;
+  const lockLeft=()=>{const t=tgt()&&tgt().pin_lock?new Date(tgt().pin_lock).getTime()-Date.now():0;return t>0?Math.ceil(t/60000):0};
+  async function fail(){const o=tgt();const n=(o.pin_fail||0)+1;const p=n>=5?{pin_fail:0,pin_lock:new Date(Date.now()+5*60000).toISOString()}:{pin_fail:n};Object.assign(o,p);
+    if(a.who==='parent')chk(await sb.from('settings').update(p).eq('owner',o.owner));else chk(await sb.from('children').update(p).eq('id',o.id));
+    return n>=5?'محاولات كثيرة. انتظر 5 دقائق':`الرمز غلط. باقي ${5-n} محاولات`}
   async function press(k){
+    if(a.mode==='enter'&&lockLeft()){code='';return draw(`مقفل. انتظر ${lockLeft()} دقائق`)}
     if(k==='⌫'){code=code.slice(0,-1);return draw()}
     code+=k;if(code.length<4)return draw();
     const h=await hash(salt()+code);
     if(a.mode==='enter'){
       const ok=a.who==='parent'?h===S.settings.parent_pin_hash:h===S.child.pin_hash;
-      code='';if(!ok)return draw('الرمز غلط، جرّب مرة ثانية');
+      code='';if(!ok){fb(false,app.querySelector('.dots'));return draw(await fail())}
+      if(tgt().pin_fail){const p={pin_fail:0};tgt().pin_fail=0;if(a.who==='parent')await sb.from('settings').update(p).eq('owner',tgt().owner);else await sb.from('children').update(p).eq('id',tgt().id)}
       return a.who==='parent'?go('parent'):openKid();
     }
     if(!first){first=code;code='';return draw('اكتبه مرة ثانية للتأكيد')}
@@ -208,12 +244,13 @@ function vPin(){
     if(a.who==='parent'){const uid=(await sb.auth.getUser()).data.user.id;chk(await sb.from('settings').upsert({owner:uid,parent_pin_hash:h}).select());S.settings={parent_pin_hash:h};go('parent')}
     else{chk(await sb.from('children').update({pin_hash:h}).eq('id',S.child.id));S.child.pin_hash=h;openKid()}
   }
-  draw();
+  draw(lockLeft()?`مقفل. انتظر ${lockLeft()} دقائق`:'');
 }
 
 async function vHome(){
   const c=S.child,L=S.log;
-  const [due,st,lt]=await Promise.all([dueWords(),streak(),learnedToday()]);const q=quota(c);const newDone=lt.length>=q&&!!L.new_word;
+  const [due,stt,lt,wc]=await Promise.all([dueWords(),streak(),learnedToday(),sb.from('word_progress').select('id',{count:'exact',head:true}).eq('child_id',c.id).gte('box',1)]);const st=stt.n;const XL=L.extra||{};
+  const badges=await checkBadges({words:wc.count||0,streak:st,games:stt.games,brains:stt.brains,stories:stt.stories});const q=quota(c);const newDone=lt.length>=q&&!!L.new_word;
   const r=rule(c);
   const sent=L.sentence_status==='ok'?'أبوك اعتمد جملتك':L.sentence_status==='fix'?'أبوك يطلب تعديل الجملة':L.sentence_status==='pending'?'جملتك تنتظر رأي أبوك':'';
   const steps=[
@@ -226,12 +263,18 @@ async function vHome(){
   ];
   const doneN=steps.filter(s=>s[3]).length;
   const firstOpen=[...steps].reverse().find(s=>!s[3]);
-  app.innerHTML=`<div class="row"><div><span class="mut">مرحبًا</span><h1>${esc(c.name)}</h1></div><span class="chip">${st} أيام متتالية</span></div>
-  <div class="top row"><span>درجات اليوم</span><b style="font-size:20px">${doneN} من 6</b></div>
+  const ext=[['play','race','سباق المعنى',XL.g1!==undefined?`أفضل نتيجة ${XL.g1}`:'اختر المعنى بسرعة',XL.g1!==undefined],['play','spell','اسمع واكتب',XL.g2!==undefined?`أفضل نتيجة ${XL.g2}`:'اسمع الكلمة واكتبها',XL.g2!==undefined],['brain','','لغز المخ',XL.brain?(XL.brainOk?'حليته صح':'تم'):'لغز جديد اليوم',XL.brain],['story','','قصة اليوم',XL.story?'تم':'اقرأ واسمع وجاوب',XL.story]];
+  const extraN=ext.filter(e=>e[4]).length;const pct=Math.round((doneN+extraN)/10*100);
+  app.innerHTML=`${navigator.onLine?'':'<div class="offline">بدون إنترنت. التقدّم ما ينحفظ لين يرجع</div>'}<div class="row"><div><span class="mut">مرحبًا</span><h1>${esc(c.name)}</h1></div><span class="chip">${st} ${st===1?'يوم':'أيام'} متتالية${stt.fr?` · حماية ${stt.fr}`:''}</span></div>
+  <div class="goal"><div class="row"><span>هدف اليوم: 15 دقيقة</span><b style="font-size:20px">${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><small>${doneN} من 6 درجات · ${extraN} من 4 ألعاب وألغاز</small></div>
   <div class="row"><span class="mut">اصعد درجة درجة، من تحت لفوق</span><span class="mut">${c.points||0} نقطة</span></div>
   <div class="ladder">${steps.map((s,i)=>`<button class="step ${s[3]?'done':(firstOpen&&s[0]===firstOpen[0]?'now':'')}" data-s="${s[0]}" style="margin-inline-start:${(5-i)*18}px"><span><b>${esc(s[1])}</b><small>${esc(s[2])}</small></span>${s[3]?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>
+  <h2 style="margin-top:6px">الألعاب والألغاز</h2>
+  <div class="extra">${ext.map(e=>`<button class="step ${e[4]?'done':''}" data-x="${e[0]}" data-a="${e[1]}"><b>${esc(e[2])}</b><small>${esc(e[3])}</small></button>`).join('')}</div>
+  <h2 style="margin-top:6px">شاراتك</h2><div class="badges">${BADGES.map(b=>`<span class="${badges.includes(b[0])?'':'off'}">${esc(b[1])}</span>`).join('')}</div>
   <button class="back" id="bk">تبديل المستخدم</button>`;
   $('#bk').onclick=()=>{S.child=null;go('kids')};
+  app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>go(b.dataset.x,b.dataset.a));
   app.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
     const k=b.dataset.s;
     if(k==='homework'){if(!S.log.homework){await saveLog({homework:true});await addPts(5);toast('أحسنت، +5 نقاط')}return go('home')}
@@ -249,10 +292,10 @@ async function vReview(){
     }
     const w=due[i];const I=info(c,w.word);
     app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>مراجعة</h2><span class="chip">${i+1} من ${due.length}</span></div>
-    <div class="flash">${I.e?`<div style="font-size:72px;line-height:1">${I.e}</div>`:''}<span class="mut">ماذا تعني؟</span><p class="big en">${esc(w.word)}</p><button class="btn b3" id="sp">اسمع النطق</button>
+    <div class="flash">${I.e?`<div style="font-size:72px;line-height:1">${I.e}</div>`:''}<span class="mut">ماذا تعني؟</span><p class="big en">${esc(w.word)}</p><div class="grid2" style="width:100%"><button class="btn b3" id="sp">اسمع النطق</button><button class="btn b3" id="mic">انطقها بصوتك</button></div>
     ${flip?`<p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(I.m)}</p>${I.ex?`<p class="en mut">${esc(I.ex)}</p>`:''}`:`<button class="btn b2" id="fl">اقلب البطاقة</button>`}</div>
     ${flip?`<div class="grid3"><button class="btn b3" data-r="0" style="color:var(--bad)">نسيتها</button><button class="btn b3" data-r="1">صعبة</button><button class="btn b4" data-r="2">عرفتها</button></div>`:''}`;
-    $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(w.word);
+    $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(w.word);$('#mic').onclick=e=>listenWord(w.word,e.currentTarget);
     if(!flip)$('#fl').onclick=()=>{flip=true;draw()};
     app.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{
       const r=+b.dataset.r;let box=w.box;
@@ -276,10 +319,10 @@ async function vNew(){
     if(!w){app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>خلصت كل كلمات مستواك</h1><p class="mut">بلّغ أبوك يضيف كلمات المنهج.</p>`;$('#bk').onclick=()=>go('home');return}
     const I=info(c,w.w);
     app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>كلمات اليوم</h2><span class="chip">${lt.length+1} من ${q}</span></div>
-    <div class="flash">${I.e?`<div style="font-size:80px;line-height:1">${I.e}</div>`:''}<p class="big en">${esc(w.w)}</p><p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(I.m)}</p>${I.ex?`<p class="en mut" style="font-size:17px">${esc(I.ex)}</p>`:''}<button class="btn b3" id="sp">اسمع النطق</button></div>
+    <div class="flash">${I.e?`<div style="font-size:80px;line-height:1">${I.e}</div>`:''}<p class="big en">${esc(w.w)}</p><p style="font-size:24px;font-weight:700;color:var(--teal)">${esc(I.m)}</p>${I.ex?`<p class="en mut" style="font-size:17px">${esc(I.ex)}</p>`:''}<div class="grid2" style="width:100%"><button class="btn b3" id="sp">اسمع النطق</button><button class="btn b3" id="mic">انطقها بصوتك</button></div></div>
     <div class="grid2"><button class="btn b3" id="kn">أعرفها</button><button class="btn b1" id="ok">تعلّمتها</button></div>`;
     $('#bk').onclick=()=>go('home');
-    $('#sp').onclick=()=>speakSeq([{t:w.w,l:'en'},I.ex?{t:I.ex,l:'en'}:null]);
+    $('#sp').onclick=()=>speakSeq([{t:w.w,l:'en'},I.ex?{t:I.ex,l:'en'}:null]);$('#mic').onclick=e=>listenWord(w.w,e.currentTarget);
     $('#kn').onclick=async()=>{chk(await sb.from('word_progress').upsert({child_id:c.id,word:w.w,box:3,due:addDays(today(),7)},{onConflict:'child_id,word'}));toast('تمام، بنراجعها بعد أسبوع');go('new')};
     $('#ok').onclick=async()=>{chk(await sb.from('word_progress').upsert({child_id:c.id,word:w.w,box:0,due:addDays(today(),1)},{onConflict:'child_id,word'}));await addPts(2);go('new')};
     return;
@@ -313,7 +356,7 @@ function vGrammar(){
     ${r.q.map((q,qi)=>`<div class="card"><p class="en" style="font-size:18px;text-align:left">${esc(q[0])}</p><div class="grid3" style="margin-top:8px">${q[1].map((o,oi)=>`<button class="opt en ${ans[qi]!==undefined&&oi===q[2]?'ok':''} ${ans[qi]===oi&&oi!==q[2]?'no':''}" data-q="${qi}" data-o="${oi}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
     ${all?`<button class="btn b1" id="dn">خلصت القاعدة</button>`:''}`;
     $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speak(r.ex);
-    app.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const qi=+b.dataset.q;if(ans[qi]!==undefined)return;ans[qi]=+b.dataset.o;draw()});
+    app.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const qi=+b.dataset.q;if(ans[qi]!==undefined)return;ans[qi]=+b.dataset.o;draw();fb(ans[qi]===r.q[qi][2],app.querySelector(`[data-q="${qi}"][data-o="${ans[qi]}"]`))});
     const dn=$('#dn');if(dn)dn.onclick=async()=>{const sc=r.q.filter((q,qi)=>ans[qi]===q[2]).length;if(!S.log.grammar){await saveLog({grammar:true});await addPts(5+sc*2)}toast(`نتيجتك ${sc} من ${r.q.length}`);go('home')};
   };
   draw();
@@ -338,12 +381,14 @@ async function vPuzzle(){
   const word=pool[seed%pool.length];
   let letters=word.split('');for(let i=letters.length-1;i>0;i--){const j=(seed*(i+7))%(i+1);[letters[i],letters[j]]=[letters[j],letters[i]]}
   if(letters.join('')===word)letters.reverse();
-  app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>لغز اليوم</h2><p>رتّب الحروف وكوّن كلمة. تلميح: معناها <b>${esc(MEAN[word]||'')}</b></p>
-  <div class="tiles">${letters.map(l=>`<span>${esc(l)}</span>`).join('')}</div>
+  const miss=seed%2===1,nb=lvl(c)==='teen'?2:1;const pos=[];for(let i=0;pos.length<Math.min(nb,word.length-1);i++){const p=(seed*(i+3)+i)%word.length;if(!pos.includes(p))pos.push(p)}
+  const shown=word.split('').map((l,i)=>pos.includes(i)?'_':l);const mean=info(c,word).m||MEAN[word]||'';
+  app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>لغز اليوم</h2><p>${miss?'أكمل الحرف الناقص واكتب الكلمة كاملة.':'رتّب الحروف وكوّن كلمة.'} تلميح: معناها <b>${esc(mean)}</b></p>
+  <div class="tiles">${(miss?shown:letters).map(l=>`<span>${esc(l)}</span>`).join('')}</div>
   <div><label for="an">الكلمة</label><input id="an" dir="ltr" autocapitalize="off" autocomplete="off"></div>
   <button class="btn b1" id="ck">تحقق</button>`;
   $('#bk').onclick=()=>go('home');
-  $('#ck').onclick=async()=>{if($('#an').value.trim().toLowerCase()!==word)return toast('قريب، جرّب مرة ثانية');speak(word);if(!S.log.puzzle){await saveLog({puzzle:true});await addPts(5)}toast('صح، أحسنت');go('home')};
+  $('#ck').onclick=async()=>{if($('#an').value.trim().toLowerCase()!==word){fb(false,$('#an'));return toast('قريب، جرّب مرة ثانية')}fb(true,$('.tiles'));speak(word);if(!S.log.puzzle){await saveLog({puzzle:true});await addPts(5)}toast('صح، أحسنت');go('home')};
 }
 
 const LW={
@@ -375,7 +420,8 @@ Y:[['yellow','أصفر','🟨','The sun is yellow.'],['yogurt','زبادي','�
 Z:[['zebra','حمار وحشي','🦓','The zebra has stripes.'],['zero','صفر','0️⃣','Zero is a number.'],['zigzag','متعرج','⚡','The line goes zigzag.']]
 };
 const ABC=Object.keys(LW);
-const SAYL=k=>k==='A'?'ay':k;
+const A_SAY='a';
+const SAYL=k=>k==='A'?A_SAY:k.toLowerCase();
 const weekLetters=()=>{const i=(week()*2)%26;return [ABC[i],ABC[i+1]]};
 const openLetters=()=>ABC.slice(0,Math.min(26,Math.max(4,(week()+1)*2)));
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -424,14 +470,15 @@ function vGame(){
   const back=`<button class="back" id="bk">رجوع</button>`;
   const bindBack=()=>{$('#bk').onclick=()=>go('tiny')};
   if(kind==='memory'){
-    const items=pickN(letters,3).map(k=>({k,x:LW[k][0]}));
+    const NP=((S.child.extra||{}).memDone||0)>=3?6:4;
+    const items=pickN(letters.flatMap(k=>LW[k].map(x=>({k:k+x[0],x}))),NP);
     let cards=shuffle([...items,...items].map((it,i)=>({...it,id:i,open:false,done:false})));let first=null,lock=false;
-    const draw=()=>{app.innerHTML=back+`<h2>لعبة الذاكرة</h2><p class="mut">اقلبي بطاقتين متشابهتين</p><div class="grid3">${cards.map(cd=>`<button class="opt" data-c="${cd.id}" style="min-height:96px;font-size:44px;${cd.done?'background:#DDF1EE':''}">${cd.open||cd.done?cd.x[2]:'?'}</button>`).join('')}</div>`;bindBack();
+    const draw=()=>{app.innerHTML=back+`<h2>لعبة الذاكرة</h2><p class="mut">اقلبي بطاقتين متشابهتين</p><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${cards.map(cd=>`<button class="opt" data-c="${cd.id}" style="min-height:${NP>4?84:100}px;font-size:${NP>4?36:44}px;${cd.done?'background:#DDF1EE':''}">${cd.open||cd.done?cd.x[2]:'?'}</button>`).join('')}</div>`;bindBack();
       app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(lock)return;const cd=cards.find(x=>x.id==b.dataset.c);if(cd.open||cd.done)return;cd.open=true;speakSeq([{t:cd.x[0],l:'en'}],.7);
         if(!first){first=cd;return draw()}
         const a=first;first=null;draw();
-        if(a.k===cd.k){a.done=cd.done=true;hit(cd.k,true);if(cards.every(x=>x.done))setTimeout(finish,700);else setTimeout(draw,400)}
-        else{lock=true;hit(cd.k,false);setTimeout(()=>{a.open=cd.open=false;lock=false;draw()},1100)}
+        if(a.k===cd.k){a.done=cd.done=true;hit(cd.k[0],true);if(cards.every(x=>x.done)){saveKidX({memDone:((S.child.extra||{}).memDone||0)+1}).catch(()=>{});setTimeout(finish,700)}else setTimeout(draw,400)}
+        else{lock=true;hit(cd.k[0],false);hit(a.k[0],false);setTimeout(()=>{a.open=cd.open=false;lock=false;draw()},1100)}
       })};
     return draw();
   }
@@ -449,7 +496,7 @@ function vGame(){
     app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{
       const i=+b.dataset.o,ok=i===correct;hit(k,ok);
       app.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);
-      b.classList.add(ok?'ok':'no');app.querySelector(`[data-o="${correct}"]`).classList.add('ok');
+      b.classList.add(ok?'ok':'no');app.querySelector(`[data-o="${correct}"]`).classList.add('ok');fb(ok,b);
       if(ok){score++;speakSeq([{t:'Great!',l:'en'}],.9)}else if(S.say)speakSeq([{t:S.say,l:'en'}],.6);
       r++;setTimeout(round,ok?900:1800);
     });
@@ -461,7 +508,8 @@ async function vParent(){
   app.innerHTML='<p class="mut">جاري تحميل اللوحة...</p>';
   await loadKids();
   const ids=S.children.map(c=>c.id);
-  const wp=chk(await sb.from('word_progress').select('child_id,word,box,seen,correct').in('child_id',ids)).filter(x=>!x.word.startsWith('letter:'));
+  const wp=chk(await sb.from('word_progress').select('child_id,word,box,seen,correct,created_on').in('child_id',ids)).filter(x=>!x.word.startsWith('letter:'));
+  const setg=chk(await sb.from('settings').select('owner,extra').maybeSingle());
   const since=addDays(today(),-6);
   const logs=chk(await sb.from('daily_log').select('*').in('child_id',ids).gte('day',since));
   const pend=chk(await sb.from('daily_log').select('*').in('child_id',ids).eq('sentence_status','pending').order('day',{ascending:false}));
@@ -475,6 +523,16 @@ async function vParent(){
   app.innerHTML=`<button class="back" id="bk">رجوع</button><h1>لوحة الأب</h1>
   <div class="card"><table><tr><td class="mut">الابن</td><td class="mut">كلمات ثابتة</td><td class="mut">التذكر</td><td class="mut">التزام 7 أيام</td><td class="mut">نقاط</td></tr>${rows}</table>
   <p class="mut" style="margin-top:8px">الكلمة الثابتة: نجح فيها 3 مراجعات متتالية. اليوم الملتزم: 3 مهام أو أكثر.</p></div>
+  <h2>تقرير الأسبوع</h2>
+  ${S.children.filter(c=>c.kind!=='tiny').map(c=>{const w=wp.filter(x=>x.child_id===c.id);const nw=w.filter(x=>x.created_on>=since).length;
+    const hard=w.filter(x=>x.seen>=3&&x.correct/x.seen<.6).sort((a,b)=>a.correct/a.seen-b.correct/b.seen).slice(0,5).map(x=>x.word);
+    const lg=logs.filter(x=>x.child_id===c.id);const act=lg.filter(x=>x.words_done||x.grammar||x.puzzle||x.reading_pages>0||x.new_word||(x.extra&&(x.extra.games||x.brain||x.story))).length;
+    const gm=lg.reduce((a,x)=>a+((x.extra&&x.extra.games)||0),0);const br=lg.filter(x=>x.extra&&x.extra.brainOk).length;const sp=lg.reduce((a,x)=>a+((x.extra&&x.extra.speak)||0),0);
+    const tip=act<4?'ركّز على الاستمرار اليومي، ولو 10 دقائق.':hard.length>=3?'راجع معه الكلمات الصعبة بصوت عالٍ، وخله يستخدمها في جملة.':sp<3?'شجّعه يستخدم زر "انطقها بصوتك" في الكلمات.':'مستواه ممتاز. زد كلماته اليومية كلمة وحدة.';
+    return `<div class="card"><div class="row"><b>${esc(c.name)}</b><span class="chip">${act} من 7 أيام</span></div>
+    <p style="margin-top:6px">كلمات جديدة: ${nw} · ألعاب: ${gm} · ألغاز مخ صح: ${br} · نطق صحيح: ${sp}</p>
+    ${hard.length?`<p class="mut">يتعثر في: <span class="en">${hard.map(esc).join(', ')}</span></p>`:''}<p style="color:var(--teal);font-weight:600">${tip}</p></div>`}).join('')}
+  <h2>جائزة تحدّي الأسبوع</h2><div class="card" style="display:flex;flex-direction:column;gap:10px"><div><label for="rw">الجائزة اللي تظهر لهم</label><input id="rw" value="${esc((setg&&setg.extra&&setg.extra.reward)||'')}" placeholder="مثال: يختار عشاء الجمعة"></div><button class="btn b4" id="rws">حفظ الجائزة</button></div>
   <h2>جمل تنتظر مراجعتك (${pend.length})</h2>
   ${pend.length?pend.map(p=>`<div class="card"><div class="row"><b>${esc(nm(p.child_id))}</b><span class="mut">${esc(p.day)}</span></div><p class="mut">الكلمة: <span class="en">${esc(p.new_word)}</span></p><p class="en" style="font-size:18px;text-align:left">${esc(p.sentence)}</p>
   <div class="grid2" style="margin-top:8px"><button class="btn b4" data-ok="${p.id}" data-c="${p.child_id}">صحيحة</button><button class="btn b3" data-fix="${p.id}">تحتاج تعديل</button></div></div>`).join(''):'<p class="mut">لا توجد جمل جديدة.</p>'}
@@ -483,6 +541,7 @@ async function vParent(){
   ${S.children.filter(c=>c.kind!=='tiny').map(c=>`<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>${esc(c.name)}</b><div><label for="dn-${c.id}">كلمات جديدة في اليوم (الآن ${quota(c)})</label><input id="dn-${c.id}" type="number" min="1" max="15" value="${c.daily_new||''}" placeholder="تلقائي"></div><div><label for="cw-${c.id}">كلمات المنهج</label><textarea id="cw-${c.id}" dir="ltr">${esc(c.custom_words||'')}</textarea></div><button class="btn b2" data-cfg="${c.id}">حفظ</button></div>`).join('')}
   <h2>إعادة تعيين رمز ابن</h2><div class="grid2">${S.children.filter(c=>c.kind!=='tiny').map(c=>`<button class="btn b3" data-pin="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
   $('#bk').onclick=()=>go('kids');
+  $('#rws').onclick=async()=>{const uid=(await sb.auth.getUser()).data.user.id;const ex={...((setg&&setg.extra)||{}),reward:$('#rw').value.trim()};chk(await sb.from('settings').upsert({owner:uid,extra:ex}).select());toast('تم حفظ الجائزة')};
   app.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{chk(await sb.from('daily_log').update({sentence_status:'ok'}).eq('id',b.dataset.ok));const c=S.children.find(x=>x.id===b.dataset.c);chk(await sb.from('children').update({points:(c.points||0)+5}).eq('id',c.id));toast('اعتُمدت، +5 نقاط له');go('parent')});
   app.querySelectorAll('[data-fix]').forEach(b=>b.onclick=async()=>{chk(await sb.from('daily_log').update({sentence_status:'fix'}).eq('id',b.dataset.fix));toast('بيشوف طلب التعديل');go('parent')});
   app.querySelectorAll('[data-pin]').forEach(b=>b.onclick=async()=>{if(!confirm('تمسح رمز هذا الابن؟ بيختار رمزًا جديدًا أول ما يدخل.'))return;chk(await sb.from('children').update({pin_hash:null}).eq('id',b.dataset.pin));toast('تم مسح الرمز')});
@@ -490,6 +549,207 @@ async function vParent(){
   const ls=$('#ls');if(ls)ls.onclick=async()=>{chk(await sb.from('children').update({letters_known:+$('#lk').value||0,words_known:+$('#wk').value||0}).eq('id',lama.id));toast('تم الحفظ')};
 }
 
+
+// ===== Extra: feedback, games, brain teasers, stories, badges, challenge =====
+let AC0=null;
+function fb(ok,el){
+  try{const C=window.AudioContext||window.webkitAudioContext;if(C){AC0=AC0||new C();const t=AC0.currentTime;const notes=ok?[660,880]:[260,200];notes.forEach((f,i)=>{const o=AC0.createOscillator(),g=AC0.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(AC0.destination);g.gain.setValueAtTime(.0001,t+i*.12);g.gain.exponentialRampToValueAtTime(.18,t+i*.12+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.12+.22);o.start(t+i*.12);o.stop(t+i*.12+.25)})}}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(ok?25:[50,40,50])}catch(e){}
+  if(el){el.classList.remove('pop','shake');void el.offsetWidth;el.classList.add(ok?'pop':'shake')}
+}
+const X=()=>S.log.extra||{};
+async function saveX(p){await saveLog({extra:{...X(),...p}})}
+async function saveKidX(p){const c=S.child;c.extra={...(c.extra||{}),...p};chk(await sb.from('children').update({extra:c.extra}).eq('id',c.id))}
+const dayN=()=>Math.floor(Date.now()/864e5);
+const weekStart=()=>{const d=new Date();d.setDate(d.getDate()-d.getDay());return d.toLocaleDateString('en-CA')};
+
+// ---- pronunciation (mic) ----
+function listenWord(word,btn){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R)return toast('النطق بالمايك يحتاج Safari في الآيفون أو Chrome في أندرويد');
+  const r=new R();r.lang='en-US';r.interimResults=false;r.maxAlternatives=5;
+  const w=word.toLowerCase();btn.disabled=true;const old=btn.textContent;btn.textContent='أسمعك الحين...';
+  let got=false;
+  r.onresult=async e=>{got=true;const alts=[...e.results[0]].map(a=>a.transcript.toLowerCase().replace(/[^a-z' ]/g,' ').trim());
+    const ok=alts.some(a=>a===w||a.split(/\s+/).includes(w)||a.replace(/\s+/g,'')===w.replace(/\s+/g,''));
+    fb(ok,btn);toast(ok?'نطقك صحيح، ممتاز':'قريب. اسمعها مرة ثانية وجرّب');
+    if(ok){await saveX({speak:(X().speak||0)+1});if((X().speak||0)===3)await addPts(3)}};
+  r.onerror=()=>{toast('ما وصلني صوت. اسمح للمايك وجرّب مرة ثانية')};
+  r.onend=()=>{btn.disabled=false;btn.textContent=old};
+  try{r.start()}catch(e){btn.disabled=false;btn.textContent=old}
+}
+
+// ---- word pool for games ----
+async function gamePool(){
+  const c=S.child;
+  const have=chk(await sb.from('word_progress').select('word').eq('child_id',c.id)).map(x=>x.word).filter(w=>!w.startsWith('letter:'));
+  const base=wordList(c).slice(0,40).map(x=>x.w);
+  const all=[...new Set([...have,...base])].map(w=>info(c,w)).filter(x=>x.m);
+  return all;
+}
+
+// ---- Game 1: meaning race / Game 2: listen & spell ----
+async function vPlay(){
+  const kind=S.arg,c=S.child,lv=lvl(c);
+  const pool=await gamePool();
+  if(pool.length<4){app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>تحتاج كلمات أكثر</h2><p class="mut">تعلّم كلمات جديدة أول، وبعدها العب.</p>`;$('#bk').onclick=()=>go('home');return}
+  const ROUNDS=kind==='race'?8:6,TIME={small:15,kid:10,teen:8}[lv];
+  const qs=pickN(pool,Math.min(ROUNDS,pool.length));let r=0,score=0,timer=null;
+  const end=async()=>{clearInterval(timer);const key=kind==='race'?'g1':'g2';const first=X()[key]===undefined;
+    await saveX({[key]:Math.max(score,X()[key]||0),games:(X().games||0)+1});
+    if(first)await addPts(5+score);
+    app.innerHTML=`<div class="flash pop"><div class="big">${score} من ${qs.length}</div><h2>${score>=qs.length-1?'ممتاز':score>=qs.length/2?'زين، تقدر أحسن':'تدرّب أكثر وبتتحسن'}</h2>${first?`<p class="mut">+${5+score} نقاط</p>`:'<p class="mut">النقاط تنحسب أول مرة في اليوم</p>'}</div>
+    <button class="btn b1" id="ag">العب مرة ثانية</button><button class="btn b3" id="hm">ارجع للسُّلّم</button>`;
+    $('#ag').onclick=()=>go('play',kind);$('#hm').onclick=()=>go('home')};
+  const round=()=>{
+    clearInterval(timer);if(r>=qs.length)return end();
+    const q=qs[r];
+    if(kind==='race'){
+      const opts=shuffle([q,...pickN(pool.filter(x=>x.w!==q.w&&x.m!==q.m),2)]);let left=TIME;
+      app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>سباق المعنى</h2><span class="chip">${r+1} من ${qs.length}</span></div>
+      <div class="bar"><i id="tm" style="width:100%"></i></div>
+      <div class="flash" style="min-height:180px">${q.e?`<div style="font-size:56px;line-height:1">${q.e}</div>`:''}<p class="big en">${esc(q.w)}</p></div>
+      <div style="display:flex;flex-direction:column;gap:10px">${opts.map((o,i)=>`<button class="opt" data-o="${i}" style="min-height:58px;font-size:19px">${esc(o.m)}</button>`).join('')}</div>`;
+      $('#bk').onclick=()=>{clearInterval(timer);go('home')};
+      const pick=i=>{clearInterval(timer);const ok=i>=0&&opts[i].w===q.w;if(ok)score++;
+        app.querySelectorAll('[data-o]').forEach((b,j)=>{b.disabled=true;if(opts[j].w===q.w)b.classList.add('ok')});
+        if(i>=0&&!ok)app.querySelector(`[data-o="${i}"]`).classList.add('no');
+        fb(ok,i>=0?app.querySelector(`[data-o="${i}"]`):null);if(!ok)speak(q.w);r++;setTimeout(round,ok?700:1600)};
+      app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>pick(+b.dataset.o));
+      timer=setInterval(()=>{left-=.1;const t=$('#tm');if(t)t.style.width=Math.max(0,left/TIME*100)+'%';if(left<=0){toast('خلص الوقت');pick(-1)}},100);
+    }else{
+      const hint=lv==='small'?`${q.w[0]} ${'_ '.repeat(q.w.length-1)}`:'';
+      app.innerHTML=`<button class="back" id="bk">رجوع</button><div class="row"><h2>اسمع واكتب</h2><span class="chip">${r+1} من ${qs.length}</span></div>
+      <div class="flash" style="min-height:180px">${q.e?`<div style="font-size:56px;line-height:1">${q.e}</div>`:''}<p style="font-size:20px;color:var(--teal);font-weight:700">${esc(q.m)}</p>${hint?`<p class="en big" style="font-size:30px;letter-spacing:2px">${esc(hint)}</p>`:''}<button class="btn b3" id="sp">اسمع الكلمة</button></div>
+      <div><label for="an">اكتب الكلمة بالإنجليزي</label><input id="an" class="en" dir="ltr" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+      <button class="btn b1" id="ck">تحقق</button>`;
+      $('#bk').onclick=()=>go('home');$('#sp').onclick=()=>speakSeq([{t:q.w,l:'en'}],.7);
+      setTimeout(()=>speakSeq([{t:q.w,l:'en'}],.7),300);
+      $('#ck').onclick=()=>{const a=$('#an').value.trim().toLowerCase();if(!a)return toast('اكتب الكلمة أول');const ok=a===q.w;if(ok)score++;
+        fb(ok,$('#an'));$('#ck').disabled=true;
+        if(!ok){$('#ck').insertAdjacentHTML('beforebegin',`<p class="card" style="border-color:var(--bad)">الصح: <b class="en">${esc(q.w)}</b></p>`);speak(q.w)}
+        r++;setTimeout(round,ok?800:2200)};
+      $('#an').onkeydown=e=>{if(e.key==='Enter')$('#ck').click()};
+    }
+  };
+  round();
+}
+
+// ---- Brain teasers: [question, options, answer index, explanation] ----
+const BR={
+small:[
+['🍎 🍌 🍎 🍌 ?',['🍎','🍌','🍇'],0,'تتكرر تفاحة ثم موز'],['🔴 🔵 🔴 🔵 ?',['🔵','🔴','🟢'],1,'أحمر ثم أزرق'],['🐱 🐱 🐶 🐱 🐱 ?',['🐱','🐶','🐭'],1,'قطتان ثم كلب'],
+['1 2 3 4 ?',['6','5','3'],1,'نزيد واحد كل مرة'],['⭐ ⭐⭐ ⭐⭐⭐ ?',['⭐⭐⭐⭐','⭐','⭐⭐'],0,'نزيد نجمة كل مرة'],['🌞 🌙 🌞 🌙 ?',['🌙','⭐','🌞'],2,'شمس ثم قمر'],
+['2 4 6 ?',['7','8','10'],1,'نزيد اثنين'],['🍎🍎 + 🍎 = ?',['2','3','4'],1,'تفاحتين وتفاحة تصير ثلاث'],['أي واحد ما يطير؟',['🐦','✈️','🐟'],2,'السمكة تسبح'],
+['أي واحد مختلف؟',['🍎','🍌','🚗'],2,'السيارة مو فاكهة'],['🔺 🟦 🔺 🟦 ?',['🔺','🟦','⭕'],0,'مثلث ثم مربع'],['10 9 8 ?',['7','9','6'],0,'ننقص واحد'],
+['أي واحد يعيش في البحر؟',['🐄','🐋','🐓'],1,'الحوت في البحر'],['🐶🐶🐶 - 🐶 = ?',['1','2','3'],1,'ثلاثة ناقص واحد'],['5 10 15 ?',['20','16','25'],0,'نزيد خمسة'],
+['🍇 🍇 🍉 🍇 🍇 ?',['🍇','🍉','🍎'],1,'عنبتين ثم بطيخ'],['أي واحد بارد؟',['🔥','☀️','🧊'],2,'الثلج بارد'],['🟢 🟡 🔴 🟢 🟡 ?',['🟢','🔴','🟡'],1,'أخضر أصفر أحمر'],
+['كم رجل للعنكبوت 🕷️؟',['4','6','8'],2,'العنكبوت له 8 أرجل'],['أي واحد أكبر؟',['🐘','🐭','🐱'],0,'الفيل'],['3 + 2 = ?',['4','5','6'],1,'خمسة'],
+['🚗 🚌 🚗 🚌 ?',['🚗','🚌','🚲'],0,'سيارة ثم حافلة'],['أي واحد نلبسه في الرأس؟',['🧦','🧢','👟'],1,'القبعة'],['20 30 40 ?',['45','50','60'],1,'نزيد عشرة'],
+['أي واحد مختلف؟',['🐶','🐱','🍕'],2,'البيتزا مو حيوان'],['🌸 🌸 🌳 🌸 🌸 ?',['🌳','🌸','🍃'],0,'وردتين ثم شجرة'],['كم يوم في الأسبوع؟',['5','7','10'],1,'سبعة أيام'],
+['1 3 5 ?',['6','7','8'],1,'الأرقام الفردية'],['أي واحد يطلع في الليل؟',['🌙','☀️','🌈'],0,'القمر'],['🍪🍪🍪🍪 ÷ 2 = ?',['2','3','4'],0,'أربع على اثنين تصير اثنين']],
+kid:[
+['What has hands but cannot clap?',['A clock','A tree','A cat'],0,'الساعة لها عقارب (hands)'],['What has legs but cannot walk?',['A dog','A table','A bird'],1,'الطاولة لها أرجل'],['What gets wet while it dries?',['A towel','The sun','A book'],0,'المنشفة'],
+['2, 4, 8, 16, ?',['18','24','32'],2,'نضاعف كل مرة'],['What has a face and two hands?',['A clock','A shoe','A box'],0,'الساعة'],['Which month has 28 days?',['Only February','All months','March'],1,'كل الأشهر فيها 28 يوم'],
+['What goes up but never comes down?',['A ball','Your age','Rain'],1,'العمر'],['What has keys but cannot open doors?',['A piano','A car','A house'],0,'البيانو له مفاتيح'],['I am tall when I am young and short when I am old. What am I?',['A tree','A candle','A man'],1,'الشمعة'],
+['1, 1, 2, 3, 5, ?',['7','8','6'],1,'كل رقم مجموع الرقمين قبله'],['What has one eye but cannot see?',['A needle','A fish','A robot'],0,'الإبرة لها عين (ثقب)'],['What can you catch but not throw?',['A ball','A cold','A fish'],1,'الزكام'],
+['If you have 3 apples and take away 2, how many do YOU have?',['1','2','3'],1,'أخذت 2 فصار معك 2'],['What is full of holes but holds water?',['A sponge','A bag','A cup'],0,'الإسفنجة'],['3, 6, 9, 12, ?',['14','15','16'],1,'نزيد 3'],
+['What has a neck but no head?',['A bottle','A snake','A shirt'],0,'الزجاجة لها عنق'],['What has many teeth but cannot bite?',['A comb','A shark','A lion'],0,'المشط'],['What comes down but never goes up?',['Rain','Smoke','A balloon'],0,'المطر'],
+['A farmer has 5 cows. All but 2 run away. How many are left?',['3','2','5'],1,'بقي 2'],['What is black when clean and white when dirty?',['A board','Snow','Milk'],0,'السبورة السوداء'],['100, 90, 80, ?',['60','70','75'],1,'ننقص 10'],
+['What has words but never speaks?',['A book','A radio','A bird'],0,'الكتاب'],['What can run but never walks?',['Water','A dog','A car'],0,'الماء يجري'],['Which is heavier: 1 kg of rocks or 1 kg of feathers?',['Rocks','Feathers','The same'],2,'كلها كيلو'],
+['What has a thumb and four fingers but is not alive?',['A glove','A hand','A shoe'],0,'القفاز'],['What gets bigger the more you take away?',['A hole','A cake','A ball'],0,'الحفرة'],['5, 10, 20, 40, ?',['60','80','45'],1,'نضاعف'],
+['What has a ring but no finger?',['A phone','A hand','A cup'],0,'الجوال يرن (ring)'],['What must be broken before you use it?',['An egg','A pen','A chair'],0,'البيضة'],['What has a bed but never sleeps?',['A river','A baby','A cat'],0,'النهر له مجرى (bed)']],
+teen:[
+['A bat and a ball cost $1.10. The bat costs $1 more than the ball. How much is the ball?',['10 cents','5 cents','1 dollar'],1,'الكرة 5 سنت والمضرب 1.05'],['2, 6, 12, 20, 30, ?',['40','42','36'],1,'الفروق 4,6,8,10,12'],['If 5 machines make 5 toys in 5 minutes, how long do 100 machines take to make 100 toys?',['100 minutes','5 minutes','20 minutes'],1,'كل آلة تصنع لعبة في 5 دقائق'],
+['What word becomes shorter when you add two letters to it?',['Short','Long','Small'],0,'short + er = shorter'],['Which number is next: 1, 4, 9, 16, 25, ?',['30','36','49'],1,'مربعات الأعداد'],['Tom is taller than Ali. Ali is taller than Sami. Who is the shortest?',['Tom','Ali','Sami'],2,'سامي الأقصر'],
+['How many months have 31 days?',['6','7','8'],1,'سبعة أشهر'],['A clock shows 3:15. What is the angle between the hands (roughly)?',['0°','7.5°','90°'],1,'عقرب الساعات تحرك ربع ساعة'],['What is half of 2 + 2?',['2','3','1'],1,'نصف 2 = 1، زائد 2 = 3'],
+['Find the odd one out: 2, 3, 5, 9, 11',['9','11','2'],0,'9 ليس عددًا أوليًا'],['If you rearrange "LISTEN", you get a word meaning quiet. Which?',['SILENT','TINSEL','ENLIST'],0,'SILENT'],['A train leaves at 9:40 and the trip is 1 h 35 min. When does it arrive?',['11:05','11:15','10:75'],1,'9:40 + 1:35 = 11:15'],
+['What comes next: J, F, M, A, M, ?',['J','A','S'],0,'الأشهر: June'],['3 people shake hands with each other once. How many handshakes?',['3','6','2'],0,'ثلاث مصافحات'],['What is 15% of 200?',['20','30','15'],1,'ثلاثون'],
+['Which is bigger: 0.5 or 0.45?',['0.5','0.45','Equal'],0,'0.50 أكبر'],['I speak without a mouth and hear without ears. What am I?',['An echo','A phone','A ghost'],0,'الصدى'],['Complete: 3, 9, 27, ?',['54','81','36'],1,'نضرب في 3'],
+['Ahmed is 4 years older than his brother. In 6 years, the difference will be?',['10','4','6'],1,'الفرق ثابت'],['Which word does not belong: run, swim, jump, happy',['run','happy','swim'],1,'happy صفة والباقي أفعال'],['A rectangle is 8 cm by 5 cm. What is its area?',['26 cm²','40 cm²','13 cm²'],1,'8 × 5'],
+['If today is Monday, what day is it after 10 days?',['Thursday','Wednesday','Friday'],0,'10 = أسبوع + 3 أيام'],['Which is the correct sentence?',['He don\'t like tea.','He doesn\'t like tea.','He not like tea.'],1,'doesn\'t مع he'],['Next: 2, 3, 5, 7, 11, ?',['12','13','15'],1,'الأعداد الأولية'],
+['You have 2 coins totaling 30 halalas. One is not a 10. What are they?',['20 and 10','25 and 5','15 and 15'],0,'الثانية هي 10'],['What has cities but no houses, forests but no trees?',['A map','A book','A dream'],0,'الخريطة'],['Average of 6, 8 and 10?',['8','9','24'],0,'24 ÷ 3'],
+['Opposite of "ancient"?',['Modern','Old','Huge'],0,'حديث'],['If 3x = 21, x = ?',['6','7','18'],1,'21 ÷ 3'],['Which is a synonym of "rapid"?',['Slow','Fast','Late'],1,'سريع']]
+};
+function brainToday(c){const L=BR[lvl(c)];return L[(dayN()+c.sort*7)%L.length]}
+function vBrain(){
+  const c=S.child,b=brainToday(c),done=X().brain;let picked=null;
+  const draw=()=>{
+    app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>لغز المخ</h2><p class="mut">لغز جديد كل يوم. فكّر قبل ما تختار.</p>
+    <div class="flash" style="min-height:160px"><p class="${/[a-z]/i.test(b[0])?'en':''}" style="font-size:${lvl(c)==='small'?34:22}px;font-weight:700;line-height:1.5">${esc(b[0])}</p>${/[a-z]{3}/i.test(b[0])?'<button class="btn b3" id="sp">اسمع السؤال</button>':''}</div>
+    <div style="display:flex;flex-direction:column;gap:10px">${b[1].map((o,i)=>`<button class="opt ${picked!==null&&i===b[2]?'ok':''} ${picked===i&&i!==b[2]?'no':''}" data-o="${i}" style="min-height:58px;font-size:${/\p{Extended_Pictographic}/u.test(o)?34:19}px">${esc(o)}</button>`).join('')}</div>
+    ${picked!==null||done?`<p class="card">${esc(b[3])}</p><button class="btn b1" id="hm">ارجع للسُّلّم</button>`:''}`;
+    $('#bk').onclick=()=>go('home');const sp=$('#sp');if(sp)sp.onclick=()=>speakSeq([{t:b[0],l:'en'}],.8);
+    const hm=$('#hm');if(hm)hm.onclick=()=>go('home');
+    if(picked===null&&!done)app.querySelectorAll('[data-o]').forEach(x=>x.onclick=async()=>{picked=+x.dataset.o;const ok=picked===b[2];draw();fb(ok,app.querySelector(`[data-o="${picked}"]`));
+      await saveX({brain:true,brainOk:ok});await addPts(ok?5:2)});
+  };
+  if(done)picked=X().brainOk?b[2]:-1;draw();
+}
+
+// ---- Stories: one per day ----
+const ST={
+small:[
+{t:'My Cat',s:['I have a cat.','My cat is white.','My cat likes milk.','My cat sleeps on my bed.'],q:[['What color is the cat?',['white','black','red'],0],['What does the cat like?',['milk','juice','rice'],0]]},
+{t:'The Ball',s:['Ali has a ball.','The ball is red.','Ali kicks the ball.','The ball goes far.'],q:[['What color is the ball?',['blue','red','green'],1],['Who has the ball?',['Ali','Sara','Dad'],0]]},
+{t:'At the Park',s:['We go to the park.','I see a big tree.','I see a small bird.','I am happy.'],q:[['Where do we go?',['school','park','home'],1],['What is small?',['the tree','the bird','the park'],1]]},
+{t:'My Breakfast',s:['I wake up early.','I eat an egg.','I drink milk.','Then I go to school.'],q:[['What do I eat?',['an egg','a cake','rice'],0],['Where do I go?',['to school','to bed','to the park'],0]]},
+{t:'The Sun',s:['The sun is hot.','The sun is yellow.','We see the sun in the day.','We see the moon at night.'],q:[['What color is the sun?',['yellow','blue','black'],0],['When do we see the moon?',['at night','in the day','at school'],0]]},
+{t:'My Family',s:['This is my family.','My dad is tall.','My mom is kind.','My sister is small.'],q:[['Who is tall?',['dad','mom','sister'],0],['Who is small?',['dad','mom','sister'],2]]},
+{t:'The Fish',s:['I have a fish.','My fish is orange.','It swims in the water.','It is very fast.'],q:[['Where does the fish swim?',['in the water','in the tree','in the car'],0],['What color is the fish?',['orange','pink','white'],0]]},
+{t:'Rainy Day',s:['It is raining.','I have an umbrella.','My shoes are wet.','I like the rain.'],q:[['What do I have?',['a hat','an umbrella','a bag'],1],['What is wet?',['my shoes','my book','my bed'],0]]}],
+kid:[
+{t:'A New Friend',s:['Today a new boy came to our class.','His name is Omar.','He was shy and sat alone.','At break time, I gave him half of my sandwich.','Now Omar is my best friend.'],q:[['Why did Omar sit alone?',['He was shy','He was sick','He was late'],0],['What did I give him?',['a ball','half of my sandwich','a pen'],1]]},
+{t:'The Lost Key',s:['Dad could not find his car key.','We looked under the sofa.','We looked in the kitchen.','Finally, my little sister found it in her toy box.','Everybody laughed.'],q:[['Where was the key?',['in the kitchen','under the sofa','in the toy box'],2],['Who found it?',['Dad','my little sister','me'],1]]},
+{t:'Camping in the Desert',s:['Last weekend we went camping in the desert.','We made a fire and cooked chicken.','At night the sky was full of stars.','It was cold, so we wore jackets.','It was a great trip.'],q:[['What did we cook?',['fish','chicken','rice'],1],['Why did we wear jackets?',['It was cold','It was raining','It was hot'],0]]},
+{t:'The Science Fair',s:['Fahad made a small volcano for the science fair.','He used sand, water, and vinegar.','When he added the vinegar, foam came out.','The teacher was impressed.','Fahad won second place.'],q:[['What did Fahad make?',['a robot','a volcano','a car'],1],['Which place did he win?',['first','second','third'],1]]},
+{t:'Grandma\'s House',s:['Every Friday we visit Grandma.','She makes delicious dates and coffee.','She tells us stories about the old days.','My favorite story is about her first school.','I always ask her to tell it again.'],q:[['When do we visit Grandma?',['every Friday','every Monday','every month'],0],['What is my favorite story about?',['her garden','her first school','her cat'],1]]},
+{t:'The Football Match',s:['Our team was losing one to zero.','There were only five minutes left.','Saud passed the ball to me.','I kicked it hard and scored!','The match ended one to one.'],q:[['What was the score at the end?',['1-0','1-1','2-1'],1],['Who passed the ball?',['Saud','the coach','Omar'],0]]},
+{t:'A Rainy Morning',s:['It rained heavily in the morning.','The streets were full of water.','School started one hour late.','I used the extra time to read my book.','I finished two chapters.'],q:[['Why did school start late?',['because of the rain','because of the heat','because of a holiday'],0],['What did I do with the extra time?',['I slept','I read my book','I played games'],1]]},
+{t:'The Kind Neighbor',s:['Our neighbor is an old man.','He cannot carry heavy bags.','Every week, my brother and I help him.','We carry his shopping to his door.','He always thanks us with a smile.'],q:[['Who is our neighbor?',['a young boy','an old man','a teacher'],1],['How does he thank us?',['with money','with a smile','with a gift'],1]]}],
+teen:[
+{t:'The Hackathon',s:['Last month, Khalid joined a school hackathon.','His team had only 24 hours to build an app.','They decided to create an app that reminds elderly people to take their medicine.','At 3 a.m. the app crashed, and everyone wanted to give up.','Khalid suggested they take a short break and then fix one problem at a time.','By the morning, the app worked perfectly, and the judges gave them first place.'],q:[['What was the app for?',['ordering food','reminding elderly people to take medicine','playing games'],1],['What helped the team succeed?',['They gave up','They fixed one problem at a time','They bought a new app'],1]]},
+{t:'A Day as a Doctor',s:['Sara spent one day shadowing a doctor at the hospital.','She noticed that the doctor listened carefully before asking questions.','Many patients were nervous, but the doctor explained everything in simple words.','In the afternoon, there was an emergency, and the whole team worked quickly together.','Sara realized that medicine is not only about science but also about communication and teamwork.'],q:[['What did the doctor do before asking questions?',['listened carefully','wrote a report','called the nurse'],0],['What did Sara realize?',['Medicine is easy','Communication and teamwork matter','Doctors work alone'],1]]},
+{t:'The Water Problem',s:['A small village had a serious water shortage.','Some students studied the problem as a project.','They discovered that old pipes were leaking a lot of water.','They presented their results to the local council with photos and numbers.','The council repaired the pipes, and water use dropped by thirty percent.'],q:[['What was causing the problem?',['too little rain','leaking pipes','too many people'],1],['By how much did water use drop?',['ten percent','thirty percent','half'],1]]},
+{t:'Learning from Failure',s:['Faisal failed his first driving test.','He felt embarrassed and did not want to try again.','His father told him that every expert was once a beginner.','Faisal practiced every evening for three weeks, focusing on parking.','On his second attempt, he passed easily and thanked his father.'],q:[['What did Faisal focus on?',['speed','parking','night driving'],1],['What was his father\'s advice about?',['Experts were once beginners','Driving is dangerous','Buy a new car'],0]]},
+{t:'The Museum Trip',s:['Our class visited the national museum in Riyadh.','We saw ancient tools that were thousands of years old.','The guide explained how people lived in the Arabian Peninsula long ago.','I was surprised that they traded with countries very far away.','After the trip, I decided to read more about our history.'],q:[['Where was the museum?',['Jeddah','Riyadh','Dammam'],1],['What surprised the writer?',['ancient trade with far countries','the size of the museum','the guide\'s age'],0]]},
+{t:'Screen Time Experiment',s:['Nawaf wanted to know how his phone affected his sleep.','For one week, he used his phone until midnight.','The next week, he stopped using it one hour before bed.','In the second week, he fell asleep faster and felt more active at school.','He shared the results with his friends, and some of them tried the same experiment.'],q:[['What changed in the second week?',['He used the phone more','He stopped using it an hour before bed','He slept at school'],1],['What was the result?',['He felt more active','He felt tired','Nothing changed'],0]]},
+{t:'The Volunteer',s:['During the summer, Abdullah volunteered at a food bank.','His job was to organize donations and pack boxes for families.','At first, he thought the work was boring.','Then he met a family who thanked him with tears in their eyes.','Since that day, he volunteers every holiday.'],q:[['Where did Abdullah volunteer?',['a hospital','a food bank','a school'],1],['What changed his mind?',['meeting a thankful family','getting paid','his friends'],0]]},
+{t:'Two Languages',s:['Research shows that learning a second language can improve memory.','People who speak two languages often switch between tasks more easily.','However, this only happens with regular practice.','Ten minutes every day is better than two hours once a week.','That is why consistency is the secret of success.'],q:[['What helps more?',['ten minutes daily','two hours weekly','no practice'],0],['What is the secret of success?',['talent','consistency','luck'],1]]}]
+};
+function storyToday(c){const L=ST[lvl(c)];return L[(dayN()+c.sort)%L.length]}
+function vStory(){
+  const c=S.child,st=storyToday(c),done=X().story;const ans=[];
+  const draw=()=>{
+    const all=st.q.every((q,i)=>ans[i]!==undefined);
+    app.innerHTML=`<button class="back" id="bk">رجوع</button><h2>قصة اليوم</h2>
+    <div class="card"><p class="en" style="font-size:22px;font-weight:700;text-align:left">${esc(st.t)}</p>
+    ${st.s.map((s,i)=>`<p class="en sent" data-s="${i}" style="font-size:${lvl(c)==='teen'?17:20}px;text-align:left;cursor:pointer;padding:4px 0">${esc(s)}</p>`).join('')}
+    <button class="btn b3" id="all" style="margin-top:8px">اسمع القصة كاملة</button></div>
+    <p class="mut">اضغط أي جملة تسمعها لحالها. بعدها جاوب:</p>
+    ${st.q.map((q,qi)=>`<div class="card"><p class="en" style="font-size:18px;text-align:left">${esc(q[0])}</p><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${q[1].map((o,oi)=>`<button class="opt en ${ans[qi]!==undefined&&oi===q[2]?'ok':''} ${ans[qi]===oi&&oi!==q[2]?'no':''}" data-q="${qi}" data-o="${oi}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
+    ${all?`<button class="btn b1" id="dn">خلصت القصة</button>`:''}`;
+    $('#bk').onclick=()=>go('home');
+    $('#all').onclick=()=>speakSeq(st.s.map(t=>({t,l:'en'})),.8);
+    app.querySelectorAll('[data-s]').forEach(p=>p.onclick=()=>speakSeq([{t:st.s[+p.dataset.s],l:'en'}],.75));
+    app.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const qi=+b.dataset.q;if(ans[qi]!==undefined)return;ans[qi]=+b.dataset.o;const ok=ans[qi]===st.q[qi][2];draw();fb(ok,app.querySelector(`[data-q="${qi}"][data-o="${ans[qi]}"]`))});
+    const dn=$('#dn');if(dn)dn.onclick=async()=>{const sc=st.q.filter((q,i)=>ans[i]===q[2]).length;if(!done){await saveX({story:true,storyScore:sc});await addPts(4+sc*2)}toast(`نتيجتك ${sc} من ${st.q.length}`);go('home')};
+  };
+  draw();
+}
+
+// ---- Badges ----
+const BADGES=[['w50','أول 50 كلمة'],['w100','100 كلمة'],['w250','250 كلمة'],['s7','أسبوع كامل'],['s30','شهر كامل'],['g10','10 ألعاب'],['b10','10 ألغاز مخ'],['st5','5 قصص']];
+async function checkBadges(stats){
+  const c=S.child,have=new Set((c.extra||{}).badges||[]);const got=[];
+  const rules={w50:stats.words>=50,w100:stats.words>=100,w250:stats.words>=250,s7:stats.streak>=7,s30:stats.streak>=30,g10:stats.games>=10,b10:stats.brains>=10,st5:stats.stories>=5};
+  for(const [k] of BADGES)if(rules[k]&&!have.has(k)){have.add(k);got.push(k)}
+  if(got.length){await saveKidX({badges:[...have]});await addPts(10*got.length);const n=BADGES.find(b=>b[0]===got[0])[1];toast('شارة جديدة: '+n);fb(true)}
+  return [...have];
+}
+
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+window.addEventListener('offline',()=>toast('انقطع الإنترنت. التقدّم ما ينحفظ لين يرجع'));window.addEventListener('online',()=>toast('رجع الإنترنت'));
 start().catch(e=>{console.error(e);app.innerHTML='<p>تعذر التحميل. تأكد من الإنترنت وحدّث الصفحة.</p>'});
 </script>
 </body>
